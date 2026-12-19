@@ -89,23 +89,23 @@ copiado para `$PREFIX/bin/japu` com permissão `0755` e o link
 ### Baixando de uma release
 
 Na raiz de um clone, o comando abaixo baixa `japu-linux-<arquitetura>`, o
-`agent-browser` e o `axe-core` da release `v0.2.2`:
+`agent-browser` e o `axe-core` da release `v0.2.3`:
 
 ```sh
-scripts/install.sh --release v0.2.2
+scripts/install.sh --release v0.2.3
 ```
 
 Sem `--binary-sha256`, o instalador tenta baixar
-`https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.2/japu-linux-<arch>.sha256`
+`https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.3/japu-linux-<arch>.sha256`
 e usa o hash da primeira coluna. Se esse asset não existir, a instalação falha
 sem gravar o binário. O nome do asset é `japu-linux-x86_64` ou
-`japu-linux-aarch64`. Sem fonte explícita, o modo completo usa `v0.2.2`.
+`japu-linux-aarch64`. Sem fonte explícita, o modo completo usa `v0.2.3`.
 
 O jeito mais curto, sem clonar o repositório, é baixar o próprio instalador
 da release e executá-lo depois de ler o arquivo:
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.2/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.3/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
@@ -177,7 +177,7 @@ cria o symlink global `bin/japu`; isso fica a cargo da fórmula/gerenciador.
 
 `Formula/japu.rb` é para Linux e:
 
-- usa o arquivo da tag `v0.2.2` como fonte;
+- usa o arquivo da tag `v0.2.3` como fonte;
 - declara `depends_on :linux` e `depends_on "rust" => :build`;
 - compila com `cargo install --locked --path . --root libexec`;
 - instala o runtime em `libexec/runtime/node_modules/...` com recursos e
@@ -185,7 +185,7 @@ cria o symlink global `bin/japu`; isso fica a cargo da fórmula/gerenciador.
   instalador);
 - instala o binário em `libexec/bin/japu` e cria o symlink em `bin/japu`.
 
-A fórmula está na branch `main` e usa o arquivo-fonte da tag `v0.2.2` com o
+A fórmula está na branch `main` e usa o arquivo-fonte da tag `v0.2.3` com o
 SHA-256 conferido. Instale por uma tap do próprio repositório:
 
 ```sh
@@ -197,7 +197,7 @@ Para testar a fórmula localmente durante o desenvolvimento, use
 `brew install --build-from-source ./Formula/japu.rb`. A fórmula precisa de
 rede para baixar o Rust, o `agent-browser` e o `axe-core`; o navegador e o
 Bubblewrap continuam sendo responsabilidade do sistema. O binário release
-também pode ser instalado sem compilar com `scripts/install.sh --release v0.2.2`.
+também pode ser instalado sem compilar com `scripts/install.sh --release v0.2.3`.
 
 ## Opções de `scripts/install.sh`
 
@@ -211,7 +211,7 @@ também pode ser instalado sem compilar com `scripts/install.sh --release v0.2.2
 | `--homebrew [PREFIX]` | `--runtime-only` em `PREFIX/libexec` (ou `$HOMEBREW_PREFIX/libexec`). |
 | `--binary ARQ` | Instala a CLI a partir de um arquivo local. |
 | `--binary-sha256 HEX` | Confere o SHA-256 do binário da CLI. |
-| `--release VERSÃO` | Baixa o binário release da versão/tag (padrão `v0.2.2`). |
+| `--release VERSÃO` | Baixa o binário release da versão/tag (padrão `v0.2.3`). |
 | `--source DIR` | Instala a CLI com `cargo install --locked --path DIR`. |
 | `-h`, `--help` | Mostra a ajuda. |
 

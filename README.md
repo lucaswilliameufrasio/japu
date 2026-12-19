@@ -60,7 +60,7 @@ Para instalar o binário publicado e o runtime (sem compilar nem instalar
 pacotes do sistema):
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.2/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.3/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 

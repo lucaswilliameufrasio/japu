@@ -57,7 +57,7 @@ To install the published binary and its runtime without compiling or changing
 system packages:
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.2/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.3/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
