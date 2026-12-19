@@ -1,11 +1,12 @@
 mod browser;
+mod diagnostics;
 mod journey;
 
 use browser::{Browser, check};
 use std::{env, process::ExitCode};
 
 type Result<T> = std::result::Result<T, &'static str>;
-const HELP: &str = "japu doctor | inspect URL | audit URL [--responsive] | verify URL | run URL < steps.json\nURL: http://localhost:3000 ou http://127.0.0.1:3000";
+const HELP: &str = "japu [--browser firefox|brave|chromium] doctor | inspect URL | audit URL [--responsive] | verify URL | run URL < steps.json\nURL: http://localhost:3000 ou http://127.0.0.1:3000";
 
 fn host(url: &str) -> Result<&str> {
     let invalid = "Use HTTP local sem credenciais, query ou fragmento";
@@ -75,14 +76,25 @@ fn audit(browser: &Browser, responsive: bool) -> Result<bool> {
         let overflow = count("overflow")?;
         let covered = count("covered")?;
         let clipped = count("clipped")?;
+        let unnamed = count("unnamed")?;
+        let contrast = count("contrast")?;
+        let skipped = count("skipped")?;
         let empty = layout["empty"].as_bool().ok_or("Conteúdo não confirmado")?;
-        if overflow == 0 && covered == 0 && clipped == 0 && !empty {
+        if [overflow, covered, clipped, unnamed, contrast]
+            .iter()
+            .all(|n| *n == 0)
+            && !empty
+        {
             println!("{width}x{height} OK");
         } else {
             passed = false;
             println!(
-                "{width}x{height} overflow={overflow}px cobertos={covered} cortados={clipped} vazia={empty}"
+                "{width}x{height} overflow={overflow}px cobertos={covered} cortados={clipped} vazia={empty} sem-nome={unnamed} contraste={contrast}"
             );
+            diagnostics::selectors(layout);
+        }
+        if skipped > 0 {
+            println!("  contraste indeterminado: {skipped}");
         }
         if !responsive {
             break;
@@ -104,44 +116,45 @@ fn audit(browser: &Browser, responsive: bool) -> Result<bool> {
         .find(|r| r["resourceType"] == "Document")
         .and_then(|r| r["status"].as_u64())
         .ok_or("HTTP não confirmado")?;
-    let failures = requests
+    let failures: Vec<_> = requests
         .iter()
-        // Firefox cancels speculative favicon requests when HTML provides a data icon.
-        .filter(|r| {
-            !(r["resourceType"] == "Image"
-                && r["error"] == "NS_BINDING_ABORTED"
-                && r["status"].is_null()
-                && r["url"]
-                    .as_str()
-                    .is_some_and(|url| url.ends_with("/favicon.ico")))
-        })
-        .filter(|r| !matches!(r["status"].as_u64(), Some(200..=399)))
-        .count();
-    let console = browser.call(&["console"])?["messages"]
+        .copied()
+        .filter(|r| diagnostics::failed(r))
+        .collect();
+    let log = browser.call(&["console"])?;
+    let console: Vec<_> = log["messages"]
         .as_array()
         .ok_or("Console indisponível")?
         .iter()
         .filter(|m| m["type"] == "error")
-        .count();
-    let errors = browser.call(&["errors"])?["errors"]
+        .collect();
+    let exceptions = browser.call(&["errors"])?;
+    let errors = exceptions["errors"]
         .as_array()
-        .ok_or("Erros JS indisponíveis")?
-        .len();
+        .ok_or("Erros JS indisponíveis")?;
     println!(
-        "HTTP={status} requisições={} falhas={failures} console={console} JS={errors}",
-        requests.len()
+        "HTTP={status} requisições={} falhas={} console={} JS={}",
+        requests.len(),
+        failures.len(),
+        console.len(),
+        errors.len()
     );
-    Ok(passed && failures + console + errors == 0)
+    diagnostics::details(&failures, &console, errors);
+    Ok(passed && failures.is_empty() && console.is_empty() && errors.is_empty())
 }
 
 fn run(args: &[&str]) -> Result<bool> {
+    let (engine, args) = match args {
+        ["--browser", engine, rest @ ..] => (*engine, rest),
+        _ => ("firefox", args),
+    };
     if !matches!(args, ["--help" | "-h"]) {
-        browser::isolate()?;
+        browser::isolate(engine)?;
     }
     let (url, responsive, verify) = match args {
         ["doctor"] => {
-            check()?;
-            println!("OK: Bubblewrap, Firefox e agent-browser 0.45.1");
+            let path = check(engine)?;
+            println!("OK: Bubblewrap, TCP local, {path} e agent-browser 0.45.1");
             return Ok(true);
         }
         ["--help" | "-h"] => {
@@ -154,7 +167,7 @@ fn run(args: &[&str]) -> Result<bool> {
         _ => return Err(HELP),
     };
     let allowed = host(url)?;
-    let bin = check()?;
+    let bin = check(engine)?;
     let steps = (args[0] == "run").then(journey::read).transpose()?;
     let browser = Browser::open(bin, url, allowed)?;
     let result = if args[0] == "inspect" {

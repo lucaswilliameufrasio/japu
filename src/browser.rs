@@ -4,7 +4,7 @@ use std::{env, fs, os::unix::fs::DirBuilderExt, path::PathBuf, process::Command}
 
 // Run the entire sequence inside one namespace so the driver socket and
 // temporary profile disappear together, including on abrupt termination.
-pub fn isolate() -> Result<()> {
+pub fn isolate(browser: &str) -> Result<()> {
     use std::os::unix::process::CommandExt;
     let exe = env::current_exe().map_err(|_| "Executável indisponível")?;
     if exe == std::path::Path::new("/app/japu") {
@@ -23,6 +23,17 @@ pub fn isolate() -> Result<()> {
         return Err("Instale o motor local conforme README");
     }
     let mut child = Command::new("/usr/bin/bwrap");
+    if browser == "brave" {
+        for dir in ["/opt/brave-bin", "/opt/brave.com/brave"] {
+            child.args(["--ro-bind-try", dir, dir]);
+        }
+    }
+    if browser == "chromium"
+        && !std::path::Path::new("/usr/bin/chromium").exists()
+        && let Some(dir) = testing_browser()
+    {
+        child.arg("--ro-bind").arg(dir).arg("/app/chromium");
+    }
     child
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
@@ -70,14 +81,58 @@ pub fn isolate() -> Result<()> {
     Err("Bubblewrap indisponível; execução cancelada")
 }
 
-pub fn check() -> Result<PathBuf> {
-    let firefox = Command::new("firefox")
+// Only expose the selected Chrome for Testing distribution, never the cache root.
+fn testing_browser() -> Option<PathBuf> {
+    let cache = PathBuf::from(env::var_os("HOME")?).join(".cache/ms-playwright");
+    let mut builds = vec![];
+    for entry in fs::read_dir(cache).ok()?.flatten() {
+        let name = entry.file_name();
+        let Some(build) = name
+            .to_str()
+            .and_then(|n| n.strip_prefix("chromium-"))
+            .and_then(|n| n.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let dir = entry.path().join("chrome-linux64");
+        if !entry.path().is_symlink() && !dir.is_symlink() && dir.join("chrome").is_file() {
+            builds.push((build, dir));
+        }
+    }
+    builds.into_iter().max().map(|(_, dir)| dir)
+}
+
+pub fn check(browser: &str) -> Result<&'static str> {
+    let paths: &[&'static str] = match browser {
+        "firefox" => &["/usr/bin/firefox"],
+        "brave" => &[
+            "/opt/brave-bin/brave",
+            "/opt/brave.com/brave/brave",
+            "/usr/bin/brave",
+            "/usr/bin/brave-browser",
+        ],
+        "chromium" => &[
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/app/chromium/chrome",
+        ],
+        _ => return Err("Navegador inválido: firefox, brave ou chromium"),
+    };
+    let path = paths
+        .iter()
+        .copied()
+        .find(|p| std::path::Path::new(p).is_file())
+        .ok_or("Navegador não instalado")?;
+    let version_output = Command::new(path)
         .arg("--version")
         .output()
-        .map_err(|_| "Firefox ausente")?;
-    let version = String::from_utf8_lossy(&firefox.stdout);
-    if !firefox.status.success()
-        || !version.split_whitespace().any(|s| {
+        .map_err(|_| "Navegador indisponível")?;
+    let version = String::from_utf8_lossy(&version_output.stdout);
+    if !version_output.status.success() {
+        return Err("Não foi possível consultar a versão do navegador");
+    }
+    if browser == "firefox"
+        && !version.split_whitespace().any(|s| {
             s.split('.')
                 .next()
                 .and_then(|v| v.parse::<u32>().ok())
@@ -86,8 +141,7 @@ pub fn check() -> Result<PathBuf> {
     {
         return Err("Requer Firefox 150+");
     }
-    let bin = PathBuf::from("/app/agent-browser");
-    let version = Command::new(&bin)
+    let version = Command::new("/app/agent-browser")
         .arg("--version")
         .output()
         .map_err(|_| "Instale agent-browser 0.45.1 (README)")?;
@@ -96,30 +150,38 @@ pub fn check() -> Result<PathBuf> {
     {
         return Err("Requer agent-browser 0.45.1");
     }
-    Ok(bin)
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|_| "TCP local bloqueado pelo ambiente; navegador indisponível")?;
+    let addr = listener
+        .local_addr()
+        .map_err(|_| "Endereço local indisponível")?;
+    std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(1))
+        .map_err(|_| "Conexão TCP local bloqueada pelo ambiente")?;
+    Ok(path)
 }
 
 pub struct Browser {
-    bin: PathBuf,
     home: PathBuf,
     active: bool,
 }
 
 impl Browser {
-    pub fn open(bin: PathBuf, url: &str, host: &str) -> Result<Self> {
+    pub fn open(path: &str, url: &str, host: &str) -> Result<Self> {
         let home = env::temp_dir().join(format!("japu-{}", std::process::id()));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&home)
             .map_err(|_| "Não foi possível isolar a sessão")?;
-        let browser = Self {
-            bin,
-            home,
-            active: true,
-        };
+        let browser = Self { home, active: true };
         browser.call(&[
             "--engine",
-            "firefox",
+            if path == "/usr/bin/firefox" {
+                "firefox"
+            } else {
+                "chrome"
+            },
+            "--executable-path",
+            path,
             "--allowed-domains",
             host,
             "--idle-timeout",
@@ -133,7 +195,7 @@ impl Browser {
     pub fn call(&self, args: &[&str]) -> Result<Value> {
         let output = Command::new("timeout")
             .args(["-k", "2s", "30s"])
-            .arg(&self.bin)
+            .arg("/app/agent-browser")
             .env_clear()
             .env("PATH", env::var_os("PATH").unwrap_or_default())
             .env("HOME", &self.home)
@@ -145,7 +207,7 @@ impl Browser {
             .map_err(|_| "Falha ao executar agent-browser via timeout")?;
         if !output.status.success() {
             return Err(match args[0] {
-                "--engine" => "Falha ao abrir Firefox ou acessar servidor local",
+                "--engine" => "Falha ao abrir navegador ou acessar servidor local",
                 "close" => "Falha ao encerrar sessão",
                 "eval" => "Falha ao medir layout",
                 _ => "Falha na coleta do navegador",
