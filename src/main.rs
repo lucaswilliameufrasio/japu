@@ -149,7 +149,10 @@ fn audit(browser: &Browser, responsive: bool, options: &[&str]) -> Result<bool> 
 }
 
 fn run(args: &[&str]) -> Result<bool> {
-    if std::process::id() != 2 || std::path::Path::new("/home").exists() {
+    // Bubblewrap's reaper is PID 1 and runs this binary as PID 2 inside the
+    // new PID namespace. /home may exist only as parent dirs for a relocated
+    // ELF interpreter, never as the host home tree.
+    if std::process::id() != 2 || !std::path::Path::new("/app/japu").is_file() {
         return Err("Isolamento não confirmado");
     }
     let options = args;
