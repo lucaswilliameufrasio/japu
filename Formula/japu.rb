@@ -1,8 +1,8 @@
 class Japu < Formula
   desc "Verify local web interfaces in an isolated browser and report issues"
   homepage "https://github.com/lucaswilliameufrasio/japu"
-  url "https://github.com/lucaswilliameufrasio/japu/archive/refs/tags/v0.2.0.tar.gz"
-  sha256 "894141a75fd773cd3b43615f719eba61aaa1604450bffca3a365afda3aeb243b"
+  url "https://github.com/lucaswilliameufrasio/japu/archive/refs/tags/v0.2.1.tar.gz"
+  sha256 "ad2a9b63c7891cef4200f1557bb02ff7dfaaa48f45e4794621936ec3de8491df"
   license "MIT"
   head "https://github.com/lucaswilliameufrasio/japu.git", branch: "main"
 

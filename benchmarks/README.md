@@ -124,7 +124,7 @@ Limites e cuidados dessa comparação:
 
 ## Amostra registrada
 
-Coletada em 2026-12-19T15:19:17+00:00 na tag `v0.2.0` (commit `0bb2d97`),
+Coletada em 2026-12-19T15:34:26+00:00 na tag `v0.2.1` (commit `b311761`),
 com a árvore limpa desse commit e o `benchmarks/run.py` deste repositório,
 usando:
 
@@ -138,18 +138,18 @@ Ambiente: Linux 7.3.4-1-cachyos x86_64, Python 3.12.13 (via `uv`),
 `/home/lucaseufrasio/.local/bin/japu`).
 
 ```text
-commit: 0bb2d97
-data_utc: 2026-12-19T15:19:17+00:00
+commit: b311761
+data_utc: 2026-12-19T15:34:26+00:00
 japu: /home/lucaseufrasio/.local/lib/japu/bin/japu (navegador=firefox)
 codificador: o200k_base (tiktoken 0.14.0)
 plataforma: Linux 7.3.4-1-cachyos x86_64
 execucoes_por_caso: 3
 
 caso         codigo  veredito  tokens  tempo_med_s  rss_pico_mib
-inspect      0       -         28      1.80         1056.2
-verify       0       PASS      38      1.88         1072.7
-run          0       PASS      47      2.06         1302.9
-verify_fail  1       FAIL      137     1.88         1074.7
+inspect      0       -         28      1.73         1188.8
+verify       0       PASS      38      1.92         1065.8
+run          0       PASS      47      2.08         1324.1
+verify_fail  1       FAIL      137     2.60         1288.0
 
 snapshot_completo: 64 tokens (agent-browser snapshot, Firefox)
 japu_inspect: 28 tokens = 43.8% do snapshot (snapshot tem 2.29x mais tokens)
@@ -158,4 +158,6 @@ benchmark: OK
 ```
 
 Os tempos e o RSS são observações desta máquina sob a carga do momento; repita
-o comando no seu ambiente e registre o commit e as versões ao comparar.
+o comando no seu ambiente e registre o commit e as versões ao comparar. A
+amostra da tag `v0.2.0` teve tempos semelhantes, mas não incluía a correção de
+interpretador do Homebrew desta versão.
