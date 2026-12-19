@@ -12,6 +12,7 @@ codex sandbox -- python3 -c 'import socket; socket.socket(socket.AF_INET, socket
 
 japu doctor
 # japu: TCP local bloqueado pelo ambiente; navegador indisponível
+# japu: Não foi possível concluir a execução
 
 japu verify http://127.0.0.1:8765/ --json
 # {"schema":1,"status":"ERROR","exit":2}

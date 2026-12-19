@@ -185,12 +185,6 @@ cria o symlink global `bin/japu`; isso fica a cargo da fórmula/gerenciador.
   instalador);
 - instala o binário em `libexec/bin/japu` e cria o symlink em `bin/japu`.
 
-Exemplo:
-
-```sh
-brew install --build-from-source ./Formula/japu.rb
-```
-
 A fórmula está na branch `main` e usa o arquivo-fonte da tag `v0.2.0` com o
 SHA-256 conferido. Instale por uma tap do próprio repositório:
 
@@ -202,7 +196,8 @@ brew install lucaswilliameufrasio/japu/japu
 Para testar a fórmula localmente durante o desenvolvimento, use
 `brew install --build-from-source ./Formula/japu.rb`. A fórmula precisa de
 rede para baixar o Rust, o `agent-browser` e o `axe-core`; o navegador e o
-Bubblewrap continuam sendo responsabilidade do sistema.
+Bubblewrap continuam sendo responsabilidade do sistema. O binário release
+também pode ser instalado sem compilar com `scripts/install.sh --release v0.2.0`.
 
 ## Opções de `scripts/install.sh`
 

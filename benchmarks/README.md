@@ -121,3 +121,41 @@ Limites e cuidados dessa comparação:
 - se o navegador ou o `agent-browser` não estiver disponível ou a sessão
   descartável falhar, o benchmark mostra o motivo e continua com os demais
   casos, sem transformar a comparação opcional em falha dos casos principais.
+
+## Amostra registrada
+
+Coletada em 2026-12-19T15:19:17+00:00 na tag `v0.2.0` (commit `0bb2d97`),
+com a árvore limpa desse commit e o `benchmarks/run.py` deste repositório,
+usando:
+
+```sh
+uv run --no-project --with tiktoken==0.14.0 python3 benchmarks/run.py --snapshot --runs 3
+```
+
+Ambiente: Linux 7.3.4-1-cachyos x86_64, Python 3.12.13 (via `uv`),
+`tiktoken` 0.14.0, Firefox 160.0, `agent-browser` 0.45.1 e `japu` instalado em
+`/home/lucaseufrasio/.local/lib/japu/bin/japu` (link em
+`/home/lucaseufrasio/.local/bin/japu`).
+
+```text
+commit: 0bb2d97
+data_utc: 2026-12-19T15:19:17+00:00
+japu: /home/lucaseufrasio/.local/lib/japu/bin/japu (navegador=firefox)
+codificador: o200k_base (tiktoken 0.14.0)
+plataforma: Linux 7.3.4-1-cachyos x86_64
+execucoes_por_caso: 3
+
+caso         codigo  veredito  tokens  tempo_med_s  rss_pico_mib
+inspect      0       -         28      1.80         1056.2
+verify       0       PASS      38      1.88         1072.7
+run          0       PASS      47      2.06         1302.9
+verify_fail  1       FAIL      137     1.88         1074.7
+
+snapshot_completo: 64 tokens (agent-browser snapshot, Firefox)
+japu_inspect: 28 tokens = 43.8% do snapshot (snapshot tem 2.29x mais tokens)
+
+benchmark: OK
+```
+
+Os tempos e o RSS são observações desta máquina sob a carga do momento; repita
+o comando no seu ambiente e registre o commit e as versões ao comparar.
