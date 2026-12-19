@@ -24,6 +24,11 @@ class Fixture(BaseHTTPRequestHandler):
             html += '<button>Token PRIVATE_TEST</button><button>ana@example.com</button>'
         if self.path == "/covered":
             html += '<div style="position:fixed;inset:0;background:black"></div>'
+        if self.path == "/modal":
+            # controles inertes atrás de um modal não recebem foco nem clique: não estão "cobertos"
+            html = ('<!doctype html><link rel="icon" href="data:,"><div inert><button>Pausar</button>'
+                    '<input aria-label="Nome"></div><div role="dialog" style="position:fixed;inset:0;'
+                    'background:#123;color:#fff"><button>Voltar</button></div>')
         if self.path == "/a11y":
             html += '<button id="PRIVATE_TEST"></button><p style="background:white;color:#aaa">PRIVATE_TEST</p>'
         if self.path == "/large":
@@ -52,6 +57,7 @@ with HTTPServer(("127.0.0.1", 0), Fixture) as server:
         check("inspect", "/labels", 0, "[omitido]")
         check("verify", "/empty", 1, "vazia=true")
         check("verify", "/covered", 1, "cobertos=2", "coberto html>:nth-child(")
+        check("verify", "/modal", 0, "PASS")
         check("verify", "/a11y", 1, "sem-nome=1 contraste=1", "contraste 2.32:1")
         check("verify", "/large", 0, "PASS")
         check("verify", "/gradient", 0, "contraste indeterminado:")

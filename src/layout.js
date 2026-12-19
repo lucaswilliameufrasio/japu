@@ -101,7 +101,8 @@
             unnamed++;
             report('sem-nome',control);
         }
-        if (getComputedStyle(control).pointerEvents === 'none') {
+        // inert (atrás de um modal) não recebe foco nem clique: não há o que cobrir
+        if (getComputedStyle(control).pointerEvents === 'none' || control.closest('[inert]')) {
             continue;
         }
         if (rect.right > width && rect.left < width || rect.left < 0 && rect.right > 0) {

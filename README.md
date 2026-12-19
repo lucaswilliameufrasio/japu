@@ -137,7 +137,8 @@ Erros do Japu retornam 2. O próprio Bubblewrap pode falhar antes do Japu
 iniciar; confira a presença de `PASS` ou `FAIL` em `verify` e `run`.
 `audit` é informativo. `verify`
 reprova overflow horizontal, controles parcialmente fora da largura, centro
-encoberto por outro elemento, página aparentemente vazia, controles sem nome,
+encoberto por outro elemento (exceto controles `inert`, como os atrás de um
+modal), página aparentemente vazia, controles sem nome,
 contraste insuficiente, erros JS, mensagens
 de erro no console e requisições HTTP sem status 2xx/3xx. São heurísticas
 sobre o documento principal após o carregamento, fontes e dois frames por

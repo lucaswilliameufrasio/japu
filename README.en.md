@@ -136,7 +136,8 @@ not prove that the server saved the data.
 Japu errors return 2. Bubblewrap itself may fail before Japu starts; check for
 `PASS` or `FAIL` in `verify` and `run`. `audit` is informational. `verify`
 fails horizontal overflow, controls partially outside the width, a center
-covered by another element, an apparently empty page, unlabeled controls,
+covered by another element (except `inert` controls, such as those behind a
+modal), an apparently empty page, unlabeled controls,
 insufficient contrast, JS errors, error messages in the console, and HTTP
 requests without a 2xx/3xx status. These are heuristics over the main document
 after load, fonts, and two frames per size. Network and errors are aggregated
