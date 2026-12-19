@@ -4,25 +4,47 @@ use std::{env, fs, os::unix::fs::DirBuilderExt, path::PathBuf, process::Command}
 
 // Run the entire sequence inside one namespace so the driver socket and
 // temporary profile disappear together, including on abrupt termination.
-pub fn isolate(browser: &str) -> Result<()> {
-    use std::os::unix::process::CommandExt;
+pub fn isolate(browser: &str, args: &[&str]) -> Result<std::process::Output> {
+    use std::process::Stdio;
     let exe = env::current_exe().map_err(|_| "Executável indisponível")?;
-    if exe == std::path::Path::new("/app/japu") {
-        // Bubblewrap's reaper owns PID 1. Never recursively relaunch on mismatch.
-        if std::process::id() != 2 || std::path::Path::new("/home").exists() {
-            return Err("Isolamento não confirmado");
-        }
-        return Ok(());
+    if !cfg!(all(
+        target_os = "linux",
+        target_env = "gnu",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    )) {
+        return Err("Requer Linux GNU x86-64 ou ARM64 com Bubblewrap");
     }
-    let engine = exe
+    let package = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let relative = format!("@agent-browser/cli-linux-{package}-gnu/bin/agent-browser");
+    let mut runtime = exe
         .parent()
         .and_then(|p| p.parent())
         .ok_or("Instalação incompleta")?
-        .join("runtime/node_modules/@agent-browser/cli-linux-x64-gnu/bin/agent-browser");
+        .join("runtime/node_modules");
+    if !runtime.join(&relative).is_file()
+        && let Some(home) = env::var_os("HOME")
+    {
+        runtime = PathBuf::from(home).join(".local/share/japu/runtime/node_modules");
+    }
+    let engine = runtime.join(relative);
     if !engine.is_file() {
         return Err("Instale o motor local conforme README");
     }
     let mut child = Command::new("/usr/bin/bwrap");
+    if args.contains(&"--axe") {
+        let axe = runtime.join("axe-core/axe.min.js");
+        if !axe.is_file() {
+            return Err("axe-core ausente; instale o runtime do Japu");
+        }
+        child.arg("--ro-bind").arg(axe).arg("/app/axe.js");
+    }
+    if browser == "chrome" {
+        child.args(["--ro-bind-try", "/opt/google/chrome", "/opt/google/chrome"]);
+    }
     if browser == "brave" {
         for dir in ["/opt/brave-bin", "/opt/brave.com/brave"] {
             child.args(["--ro-bind-try", dir, dir]);
@@ -76,9 +98,11 @@ pub fn isolate(browser: &str) -> Result<()> {
         .arg(engine)
         .arg("/app/agent-browser")
         .arg("/app/japu")
-        .args(env::args_os().skip(1));
-    let _ = child.exec();
-    Err("Bubblewrap indisponível; execução cancelada")
+        .args(args)
+        .stdin(Stdio::inherit());
+    child
+        .output()
+        .map_err(|_| "Bubblewrap indisponível; execução cancelada")
 }
 
 // Only expose the selected Chrome for Testing distribution, never the cache root.
@@ -105,6 +129,11 @@ fn testing_browser() -> Option<PathBuf> {
 pub fn check(browser: &str) -> Result<&'static str> {
     let paths: &[&'static str] = match browser {
         "firefox" => &["/usr/bin/firefox"],
+        "chrome" => &[
+            "/opt/google/chrome/chrome",
+            "/usr/bin/google-chrome-stable",
+            "/usr/bin/google-chrome",
+        ],
         "brave" => &[
             "/opt/brave-bin/brave",
             "/opt/brave.com/brave/brave",
@@ -116,7 +145,7 @@ pub fn check(browser: &str) -> Result<&'static str> {
             "/usr/bin/chromium-browser",
             "/app/chromium/chrome",
         ],
-        _ => return Err("Navegador inválido: firefox, brave ou chromium"),
+        _ => return Err("Navegador inválido: firefox, brave, chrome ou chromium"),
     };
     let path = paths
         .iter()
@@ -193,6 +222,15 @@ impl Browser {
     }
 
     pub fn call(&self, args: &[&str]) -> Result<Value> {
+        self.command(args, None)
+    }
+
+    pub fn script(&self, script: &str) -> Result<Value> {
+        self.command(&["eval", "--stdin"], Some(script))
+    }
+
+    fn command(&self, args: &[&str], script: Option<&str>) -> Result<Value> {
+        use std::{io::Write, process::Stdio};
         let output = Command::new("timeout")
             .args(["-k", "2s", "30s"])
             .arg("/app/agent-browser")
@@ -203,8 +241,28 @@ impl Browser {
             .current_dir(&self.home)
             .args(["--json", "--session", "japu"])
             .args(args)
-            .output()
+            .stdin(if script.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
             .map_err(|_| "Falha ao executar agent-browser via timeout")?;
+        let mut child = output;
+        if let Some(source) = script {
+            let sent = child
+                .stdin
+                .take()
+                .ok_or("stdin indisponível")?
+                .write_all(source.as_bytes());
+            if sent.is_err() {
+                let _ = child.wait();
+                return Err("Falha ao enviar script");
+            }
+        }
+        let output = child.wait_with_output().map_err(|_| "Motor indisponível")?;
         if !output.status.success() {
             return Err(match args[0] {
                 "--engine" => "Falha ao abrir navegador ou acessar servidor local",

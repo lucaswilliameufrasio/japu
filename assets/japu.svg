@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Japu</title>
+  <style>@media (prefers-color-scheme:dark){path{fill:white}}</style>
+  <path fill="#15191e" fill-rule="evenodd" d="M4 114 35 70Q42 49 62 41L69 25Q80 5 101 20L124 36 98 34Q89 39 91 55Q89 87 51 88L19 119 23 108ZM84 25a4 4 0 1 0 8 0 4 4 0 1 0-8 0M35 82Q60 78 75 48Q54 72 35 82Z"/>
+</svg>

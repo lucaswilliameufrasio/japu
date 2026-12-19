@@ -1,0 +1,9 @@
+{
+  "exact_grid": false,
+  "require_viewbox": true,
+  "forbid_text": true,
+  "forbid_images": true,
+  "optical": [],
+  "alignments": [],
+  "claims": [{"kind":"freehand","reason":"Perfil de ave com cauda longa e recorte da asa. Margem externa livre mínima de 16 unidades para o símbolo de 128."}]
+}

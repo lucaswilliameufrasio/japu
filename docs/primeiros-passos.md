@@ -75,9 +75,9 @@ Trecho da saída esperada no Firefox:
 1440x900 OK
 768x1024 OK
 390x844 overflow=110px cobertos=0 cortados=2 vazia=false sem-nome=0 contraste=0
-  overflow html>:nth-child(2)>:nth-child(1)
-  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)
-  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(3)
+  overflow html>:nth-child(2)>:nth-child(1)>:nth-child(2)
+  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)>:nth-child(2)
+  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)>:nth-child(3)
 HTTP=200 requisições=1 falhas=0 console=0 JS=0
 FAIL
 ```

@@ -1,12 +1,17 @@
 mod browser;
 mod diagnostics;
+mod extras;
 mod journey;
+mod report;
 
 use browser::{Browser, check};
 use std::{env, process::ExitCode};
 
 type Result<T> = std::result::Result<T, &'static str>;
-const HELP: &str = "japu [--browser firefox|brave|chromium] doctor | inspect URL | audit URL [--responsive] | verify URL | run URL < steps.json\nURL: http://localhost:3000 ou http://127.0.0.1:3000";
+const HELP: &str = "japu [--browser firefox|brave|chromium|chrome] doctor | inspect URL | audit URL [--responsive] | verify URL | run URL < steps.json
+Opções: --json --tokens N --failures-only --diff BASE.json
+Auditoria: --axe --links --metrics --screenshot FILE.png
+URL: http://localhost:3000 ou http://127.0.0.1:3000";
 
 fn host(url: &str) -> Result<&str> {
     let invalid = "Use HTTP local sem credenciais, query ou fragmento";
@@ -63,8 +68,8 @@ fn inspect(browser: &Browser) -> Result<()> {
     Ok(())
 }
 
-fn audit(browser: &Browser, responsive: bool) -> Result<bool> {
-    let mut passed = true;
+fn audit(browser: &Browser, responsive: bool, options: &[&str]) -> Result<bool> {
+    let mut passed = extras::check(browser, options)?;
     for (width, height) in [(1440, 900), (768, 1024), (390, 844)] {
         browser.call(&["set", "viewport", &width.to_string(), &height.to_string()])?;
         let page = browser.call(&["eval", include_str!("layout.js")])?;
@@ -144,13 +149,20 @@ fn audit(browser: &Browser, responsive: bool) -> Result<bool> {
 }
 
 fn run(args: &[&str]) -> Result<bool> {
+    if std::process::id() != 2 || std::path::Path::new("/home").exists() {
+        return Err("Isolamento não confirmado");
+    }
+    let options = args;
+    let args: Vec<_> = args
+        .iter()
+        .copied()
+        .filter(|a| !extras::FLAGS.contains(a))
+        .collect();
+    let args = args.as_slice();
     let (engine, args) = match args {
         ["--browser", engine, rest @ ..] => (*engine, rest),
         _ => ("firefox", args),
     };
-    if !matches!(args, ["--help" | "-h"]) {
-        browser::isolate(engine)?;
-    }
     let (url, responsive, verify) = match args {
         ["doctor"] => {
             let path = check(engine)?;
@@ -173,11 +185,19 @@ fn run(args: &[&str]) -> Result<bool> {
     let result = if args[0] == "inspect" {
         inspect(&browser).map(|_| true)
     } else if let Some(steps) = steps {
-        journey::execute(&browser, &steps)
-            .and_then(|ok| if ok { audit(&browser, true) } else { Ok(false) })
+        journey::execute(&browser, &steps).and_then(|ok| {
+            if ok {
+                audit(&browser, true, options)
+            } else {
+                Ok(false)
+            }
+        })
     } else {
-        audit(&browser, responsive)
+        audit(&browser, responsive, options)
     };
+    if options.contains(&"--screenshot") {
+        extras::screenshot(&browser)?;
+    }
     browser.close()?;
     let passed = result?;
     if verify {
@@ -188,10 +208,19 @@ fn run(args: &[&str]) -> Result<bool> {
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
-    match run(&args.iter().map(String::as_str).collect::<Vec<_>>()) {
+    let input = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let result = if env::current_exe().ok().as_deref() == Some(std::path::Path::new("/app/japu")) {
+        run(&input)
+    } else {
+        report::launch(&input)
+    };
+    match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(error) => {
+            if input.contains(&"--json") {
+                println!(r#"{{"schema":1,"status":"ERROR","exit":2}}"#);
+            }
             eprintln!("japu: {error}");
             ExitCode::from(2)
         }

@@ -1,4 +1,10 @@
+<img src="assets/japu.svg" width="96" alt="">
+
 # Japu
+
+[English](README.en.md) · [Instalador, Cargo e Homebrew](docs/install.md) ·
+[Benchmark](benchmarks/README.md) · [Contribuir](CONTRIBUTING.md) ·
+[Segurança](SECURITY.md) · [Licença MIT](LICENSE)
 
 **Japu é uma ferramenta de terminal que abre sua aplicação local em um
 navegador real e relata problemas de interface em texto.** Serve para quem
@@ -33,8 +39,8 @@ de confirmação.
   Para essas verificações, você dispensa capturas de tela, extensões e um
   servidor de ferramentas de navegador (MCP) sempre ligado.
 
-Cada comando de navegação abre uma sessão isolada no Firefox, Brave ou
-Chromium e a encerra ao terminar. O Japu usa o
+Cada comando de navegação abre uma sessão isolada no Firefox, Brave,
+Chromium ou Google Chrome e a encerra ao terminar. O Japu usa o
 [agent-browser](https://agent-browser.dev/) via WebDriver BiDi ou CDP.
 
 ## Por que “Japu”?
@@ -46,15 +52,29 @@ identificar uma falha na página pelo que o Japu escreve no terminal.
 
 ## Instalação
 
-Em Linux x86-64 GNU, use Git, Rust 1.88+ com Cargo, npm, GNU `timeout`, Bubblewrap em `/usr/bin` e um dos
-navegadores abaixo. O sistema precisa permitir namespaces de usuário e de processos.
-O Japu funciona sem servidor MCP, perfil ou marcador de harness.
-Se já clonou o repositório, comece na raiz dele pelo comando `npm install`.
+Em Linux GNU x86-64 ou ARM64, use um dos navegadores abaixo, GNU `timeout`,
+Bubblewrap em `/usr/bin` e permissionamento para namespaces de usuário e de
+processos. O Japu funciona sem servidor MCP, perfil ou marcador de harness.
+
+Para instalar o binário publicado e o runtime (sem compilar nem instalar
+pacotes do sistema):
+
+```sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.0/install.sh -o japu-install.sh
+bash japu-install.sh
+```
+
+O instalador escolhe `japu-linux-x86_64` ou `japu-linux-aarch64`, confere os
+SHA-256 publicados, instala em `~/.local/share/japu`, copia o runtime para o
+mesmo prefixo e cria o link `~/.local/bin/japu`. Confira [instalação,
+Cargo e Homebrew](docs/install.md) antes de executar e para os requisitos e
+os limites do instalador. Para compilar a partir do código-fonte:
 
 ```sh
 git clone https://github.com/lucaswilliameufrasio/japu.git
 cd japu
-npm install --ignore-scripts --no-save --no-package-lock --no-fund --prefix ./target/runtime @agent-browser/cli-linux-x64-gnu@0.45.1
+arch=$(node -p process.arch)
+npm install --ignore-scripts --no-save --no-package-lock --no-fund --prefix ./target/runtime "@agent-browser/cli-linux-${arch}-gnu@0.45.1" axe-core@4.14.1
 cargo build --release --locked
 export PATH="$PWD/target/release:$PATH"
 japu doctor
@@ -70,6 +90,7 @@ crie um link simbólico para `target/release/japu` após `cargo build --release 
 Mantenha `target/runtime` ao lado de `target/release`.
 
 - `firefox` (padrão): `/usr/bin/firefox`, versão 150+.
+- `chrome`: `/opt/google/chrome/chrome` ou lançador de sistema em `/usr/bin`.
 - `brave`: instalação em `/opt/brave-bin`, `/opt/brave.com/brave` ou `/usr/bin`.
 - `chromium`: `/usr/bin/chromium` ou `/usr/bin/chromium-browser`. Se ausentes,
   usa a versão mais recente de Chrome for Testing já disponível no cache
@@ -78,6 +99,9 @@ Mantenha `target/runtime` ao lado de `target/release`.
 `doctor` informa o executável selecionado e testa a abertura de uma conexão
 TCP em loopback. Se o sandbox do harness negar sockets, a verificação termina
 com código 2. Execute em ambiente com permissão para testes locais.
+O sandbox padrão do Codex testado bloqueou até a criação do socket TCP.
+Nesse caso registre a limitação, sem mudar permissões. Para o Mac, consulte
+as [pendências de macOS e Safari](docs/macos-safari.md).
 
 ## Comandos
 
@@ -123,6 +147,15 @@ testes de jornada, revisão visual ou auditoria WCAG.
 
 ## Diagnósticos
 
+Veja [opções avançadas](docs/opcoes.md) para comparar duas versões, limitar a
+saída e coletar métricas. Por exemplo, com um servidor local de teste:
+
+```sh
+japu verify http://localhost:3000 --json > antes.json
+japu verify http://localhost:3000 --diff antes.json --failures-only
+japu verify http://localhost:3000 --axe --links --metrics
+```
+
 O relatório inclui até seis seletores CSS estruturais por tamanho de tela.
 O seletor de overflow é um candidato à investigação. Identificadores, classes
 e textos do DOM ficam fora dos seletores. As falhas HTTP incluem método,
@@ -165,6 +198,7 @@ cargo test --locked
 python3 tests/firefox.py
 python3 tests/firefox.py brave
 python3 tests/firefox.py chromium
+python3 tests/options.py
 ```
 
 A integração cria um servidor HTTP local em porta aleatória e exige o mesmo
