@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Exemplo do Japu</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; background: white; color: black; }
+  form { display: grid; gap: 1rem; max-width: 32rem; }
+  @media (max-width: 480px) {
+    body.com-falha form { min-width: 500px; }
+  }
+</style>
+<body>
+  <form>
+    <label for="name">Nome</label>
+    <input id="name" required>
+    <button id="submit">Salvar</button>
+    <output id="result"></output>
+  </form>
+  <script>
+    if (location.pathname === '/index.html') {
+      document.body.classList.add('com-falha');
+    }
+    document.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault();
+      document.querySelector('#result').textContent = 'Olá, ' + document.querySelector('#name').value;
+    });
+  </script>
+</body>
+</html>

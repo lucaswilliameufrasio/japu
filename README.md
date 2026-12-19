@@ -1,28 +1,71 @@
 # Japu
 
-Validação de páginas locais no Firefox, Brave ou Chromium. O Japu usa o
-[agent-browser](https://agent-browser.dev/) via WebDriver BiDi ou CDP.
-A CLI gera texto, sem extensão ou prints.
+**Japu é uma ferramenta de terminal que abre sua aplicação local em um
+navegador real e relata problemas de interface em texto.** Serve para quem
+desenvolve o frontend e para agentes de programação que precisam verificar
+uma mudança antes de entregá-la.
 
-## Executar no Linux x86-64 GNU
-
-Use Rust 1.88+, npm, GNU `timeout`, Bubblewrap em `/usr/bin` e um dos
-navegadores abaixo. O sistema precisa permitir namespaces de usuário e de processos.
-O Japu funciona sem servidor MCP, perfil ou marcador de harness.
-Na raiz do projeto, instale apenas o motor nativo localmente e compile:
+Imagine que você alterou um formulário. O projeto compila e a página responde
+com HTTP 200. Mas o botão de salvar fica fora da tela no celular. Com o
+servidor local em execução, rode:
 
 ```sh
-npm install --ignore-scripts --no-save --no-package-lock --no-fund --prefix ./target/runtime @agent-browser/cli-linux-x64-gnu@0.45.1
-cargo build --locked
-./target/debug/japu doctor
-./target/debug/japu inspect http://localhost:3000
-./target/debug/japu audit http://localhost:3000 --responsive
-./target/debug/japu verify http://localhost:3000
-./target/debug/japu --browser brave verify http://localhost:3000
-./target/debug/japu --browser chromium doctor
+japu verify http://localhost:3000
 ```
 
-`cargo clean` apaga também o motor local. Para usar `japu` no terminal,
+O Japu mede a página em três tamanhos, indica onde o conteúdo ultrapassa a
+tela e devolve `FAIL` se encontrar o problema. Para conferir também se o
+formulário funciona, use `run` para preencher, clicar e verificar a mensagem
+de confirmação.
+
+**[Experimente com o formulário de exemplo](docs/primeiros-passos.md)** ·
+[Instalação](#instalação) · [Comandos](#comandos) · [Diagnósticos](#diagnósticos)
+
+## Por que usar o Japu?
+
+- **Ao mexer no CSS**, encontre controles cobertos ou cortados, texto com
+  baixo contraste e páginas com rolagem horizontal. O relatório inclui
+  seletores CSS para localizar os elementos no navegador.
+- **Ao mexer no comportamento**, repita uma sequência de ações com dados
+  fictícios. A página pode mostrar a confirmação esperada e ainda assim
+  reprovar por uma requisição com erro ou uma exceção JavaScript.
+- **Ao trabalhar com um agente**, compartilhe um resumo curto no terminal.
+  Para essas verificações, você dispensa capturas de tela, extensões e um
+  servidor de ferramentas de navegador (MCP) sempre ligado.
+
+Cada comando de navegação abre uma sessão isolada no Firefox, Brave ou
+Chromium e a encerra ao terminar. O Japu usa o
+[agent-browser](https://agent-browser.dev/) via WebDriver BiDi ou CDP.
+
+## Por que “Japu”?
+
+O [japu (*Psarocolius decumanus*)](https://www.wikiaves.com.br/wiki/japu)
+é uma ave brasileira de canto característico. A associação com a ferramenta
+é sonora: assim como dá para reconhecer a ave pelo canto sem vê-la, dá para
+identificar uma falha na página pelo que o Japu escreve no terminal.
+
+## Instalação
+
+Em Linux x86-64 GNU, use Git, Rust 1.88+ com Cargo, npm, GNU `timeout`, Bubblewrap em `/usr/bin` e um dos
+navegadores abaixo. O sistema precisa permitir namespaces de usuário e de processos.
+O Japu funciona sem servidor MCP, perfil ou marcador de harness.
+Se já clonou o repositório, comece na raiz dele pelo comando `npm install`.
+
+```sh
+git clone https://github.com/lucaswilliameufrasio/japu.git
+cd japu
+npm install --ignore-scripts --no-save --no-package-lock --no-fund --prefix ./target/runtime @agent-browser/cli-linux-x64-gnu@0.45.1
+cargo build --release --locked
+export PATH="$PWD/target/release:$PATH"
+japu doctor
+```
+
+Com Firefox instalado, procure `OK: Bubblewrap, TCP local, /usr/bin/firefox`.
+Para outro navegador, use `japu --browser brave doctor` ou
+`japu --browser chromium doctor` e mantenha a opção antes do comando.
+
+O `export` vale para o terminal atual. `cargo clean` apaga também o motor
+local. Para usar `japu` em outros terminais,
 crie um link simbólico para `target/release/japu` após `cargo build --release --locked`.
 Mantenha `target/runtime` ao lado de `target/release`.
 
@@ -36,13 +79,17 @@ Mantenha `target/runtime` ao lado de `target/release`.
 TCP em loopback. Se o sandbox do harness negar sockets, a verificação termina
 com código 2. Execute em ambiente com permissão para testes locais.
 
+## Comandos
+
 | Comando | Resultado |
 |---|---|
 | `doctor` | Confere isolamento, versões e TCP local, sem navegar. |
-| `inspect` | Até 16 referências com função e nome abreviados. |
-| `audit` | Mede em 1440×900. Com `--responsive`, redimensiona também para 768×1024 e 390×844. |
-| `verify` | Auditoria responsiva com `PASS` (0) ou `FAIL` (1). |
-| `run` | Executa uma jornada e aplica `verify` ao estado final. |
+| `inspect URL` | Até 16 referências com função e nome abreviados. |
+| `audit URL` | Mede em 1440×900. Com `--responsive`, redimensiona também para 768×1024 e 390×844. |
+| `verify URL` | Auditoria responsiva com `PASS` (0) ou `FAIL` (1). |
+| `run URL` | Lê os passos da entrada padrão, executa a jornada uma vez e aplica `verify` ao estado final. |
+
+Exemplo para uma página com campo `#name`, botão `#submit` e resposta `#result`:
 
 ```sh
 japu run http://localhost:3000 <<'JSON'
@@ -54,6 +101,13 @@ Até 20 passos e 16 KiB por entrada. Use seletores CSS únicos e dados fictício
 valores podem aparecer nos argumentos do processo do motor. O último passo deve
 ser `expect` (trecho de texto visível em até 3 s). Se a expectativa falhar,
 o código é 1. `click` e `fill` podem alterar dados na aplicação.
+
+## O que um `PASS` comprova?
+
+Em `verify`, nenhuma das verificações automáticas detectou falha durante a
+sessão. Em `run`, as expectativas de texto também foram atendidas. A interação
+acontece uma vez; só o estado final é redimensionado. Uma confirmação na tela
+por si só não comprova que o servidor salvou os dados.
 
 Erros do Japu retornam 2. O próprio Bubblewrap pode falhar antes do Japu
 iniciar; confira a presença de `PASS` ou `FAIL` em `verify` e `run`.
