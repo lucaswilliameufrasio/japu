@@ -42,7 +42,8 @@ pub fn failed(request: &Value) -> bool {
     {
         return false;
     }
-    !matches!(request["status"].as_u64(), Some(200..=399))
+    // 101 Switching Protocols is a successful WebSocket handshake.
+    !matches!(request["status"].as_u64(), Some(101 | 200..=399))
 }
 
 fn error_class(message: &str) -> &'static str {
@@ -113,4 +114,7 @@ fn diagnostic_text_is_allowlisted() {
     assert_eq!(error_class("secret"), "erro");
     assert!(failed(&serde_json::json!({"status": 500})));
     assert!(!failed(&serde_json::json!({"status": 204})));
+    assert!(!failed(&serde_json::json!({"status": 101})));
+    assert!(failed(&serde_json::json!({"status": 100})));
+    assert!(failed(&serde_json::json!({"status": 404})));
 }
