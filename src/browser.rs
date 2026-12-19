@@ -2,6 +2,36 @@ use crate::Result;
 use serde_json::Value;
 use std::{env, fs, os::unix::fs::DirBuilderExt, path::PathBuf, process::Command};
 
+// ELF64 little-endian: return PT_INTERP so relocated binaries (for example
+// Homebrew's) can run without mounting the whole install prefix.
+fn elf_interpreter(exe: &std::path::Path) -> Option<PathBuf> {
+    let bytes = fs::read(exe).ok()?;
+    if bytes.get(..6)? != b"\x7fELF\x02\x01" {
+        return None;
+    }
+    let get = |range: std::ops::Range<usize>| bytes.get(range);
+    let phoff = u64::from_le_bytes(get(32..40)?.try_into().ok()?) as usize;
+    let phentsize = u16::from_le_bytes(get(54..56)?.try_into().ok()?) as usize;
+    let phnum = u16::from_le_bytes(get(56..58)?.try_into().ok()?) as usize;
+    if phentsize < 56 {
+        return None;
+    }
+    for index in 0..phnum {
+        let start = phoff.checked_add(index.checked_mul(phentsize)?)?;
+        let header = get(start..start + phentsize)?;
+        if u32::from_le_bytes(header[..4].try_into().ok()?) != 3 {
+            continue;
+        }
+        let offset = u64::from_le_bytes(header[8..16].try_into().ok()?) as usize;
+        let size = u64::from_le_bytes(header[32..40].try_into().ok()?) as usize;
+        let data = get(offset..offset.checked_add(size)?)?;
+        let end = data.iter().position(|b| *b == 0).unwrap_or(data.len());
+        let path = PathBuf::from(std::str::from_utf8(&data[..end]).ok()?);
+        return path.is_absolute().then_some(path);
+    }
+    None
+}
+
 // Run the entire sequence inside one namespace so the driver socket and
 // temporary profile disappear together, including on abrupt termination.
 pub fn isolate(browser: &str, args: &[&str]) -> Result<std::process::Output> {
@@ -35,6 +65,14 @@ pub fn isolate(browser: &str, args: &[&str]) -> Result<std::process::Output> {
         return Err("Instale o motor local conforme README");
     }
     let mut child = Command::new("/usr/bin/bwrap");
+    if let Some(interpreter) = elf_interpreter(&exe) {
+        let system = ["/usr/", "/lib/", "/lib64/", "/bin/"]
+            .iter()
+            .any(|prefix| interpreter.starts_with(prefix));
+        if !system && let Ok(source) = fs::canonicalize(&interpreter) {
+            child.arg("--ro-bind").arg(source).arg(&interpreter);
+        }
+    }
     if args.contains(&"--axe") {
         let axe = runtime.join("axe-core/axe.min.js");
         if !axe.is_file() {

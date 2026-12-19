@@ -1,6 +1,6 @@
 # Continuação no Mac: macOS e Safari
 
-**Estado da versão 0.2.0: bloqueado por isolamento.** A CLI suporta Linux GNU.
+**Estado da versão atual: bloqueado por isolamento.** A CLI suporta Linux GNU.
 O Bubblewrap usa namespaces do Linux. O `agent-browser` 0.45.1 tem um
 provedor Safari, mas rejeita `--allowed-domains` nesse provedor. O suporte
 a Safari exige resolver os dois pontos. Não remova as proteções para obter
