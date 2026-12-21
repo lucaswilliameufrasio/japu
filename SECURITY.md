@@ -15,7 +15,8 @@ mantenedor por um canal privado já conhecido.
 Inclua, quando possível:
 
 - commit ou versão do Japu e forma de instalação;
-- sistema operacional, versão do navegador, Bubblewrap e agent-browser;
+- sistema operacional, versão do navegador, Bubblewrap ou Seatbelt e
+  agent-browser;
 - passos mínimos para reproduzir, com um servidor local próprio e dados
   fictícios;
 - impacto observado e eventuais mitigações;
@@ -29,8 +30,8 @@ produzir diagnósticos em texto sem expor detalhes sensíveis. São considerados
 vulnerabilidades do projeto:
 
 - falha no isolamento que permita ao navegador ou à página acessar a pasta
-  pessoal, o projeto, sockets do usuário ou arquivos fora das montagens
-  somente leitura;
+  pessoal, o projeto, sockets do usuário ou arquivos fora das áreas
+  permitidas pelo isolamento;
 - acesso HTTP fora de `localhost`/`127.0.0.1` ou contorno das restrições de
   credenciais, query e fragmento na URL;
 - persistência inesperada entre sessões, como perfil, diretório temporário ou
@@ -45,9 +46,9 @@ vulnerabilidades do projeto:
 
 Ficam fora do escopo:
 
-- vulnerabilidades no Firefox, Brave, Chromium, Bubblewrap, no kernel, no
-  agent-browser ou no sistema operacional que não sejam causadas por uso
-  incorreto do Japu; relato ao fornecedor correspondente;
+- vulnerabilidades no Firefox, Brave, Chromium, Bubblewrap, Seatbelt, no
+  kernel, no agent-browser ou no sistema operacional que não sejam causadas por
+  uso incorreto do Japu; relato ao fornecedor correspondente;
 - um servidor ou uma aplicação local maliciosa com acesso ao próprio ambiente:
   o Japu é destinado a aplicações locais confiáveis e não substitui firewall,
   contêiner ou controle de acesso do host;

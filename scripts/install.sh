@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Instalador do Japu para Linux GNU (x86_64 e aarch64).
+# Instalador do Japu para Linux GNU (x86_64 e aarch64) e macOS (arm64 e x86_64).
+# Compatível com o bash 3.2 do macOS.
 set -euo pipefail
 umask 022
 
 AGENT_BROWSER_VERSION="0.45.1"
 AXE_CORE_VERSION="4.14.1"
-DEFAULT_RELEASE_VERSION="v0.2.3"
+DEFAULT_RELEASE_VERSION="v0.3.0"
 RELEASE_BASE_URL="https://github.com/lucaswilliameufrasio/japu/releases/download"
 
 # Packages published on registry.npmjs.org. The archives and the extracted files
@@ -14,6 +15,10 @@ AGENT_X64_TGZ_SHA256="1ef2edd9df1c5522ccc9b2d68ce3469e17815205025ca41929aee6291a
 AGENT_ARM64_TGZ_SHA256="1d3443581d2c1e6d8e25841235c8c32c22e4a6beb14be83df0400f4148e100a0"
 AGENT_X64_BIN_SHA256="02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603"
 AGENT_ARM64_BIN_SHA256="dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"
+AGENT_DARWIN_ARM64_TGZ_SHA256="3b7c1c18aaef89fb0f4c0753a175357e7eec76a0b825db81ba573392095a931d"
+AGENT_DARWIN_X64_TGZ_SHA256="31d7a4e26ff66ca5a88ae8ae524cc96d707f32cfc9cbf8a990523f5666cb2cae"
+AGENT_DARWIN_ARM64_BIN_SHA256="2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
+AGENT_DARWIN_X64_BIN_SHA256="8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
 AXE_TGZ_SHA256="e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745"
 AXE_MIN_SHA256="29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
 
@@ -22,7 +27,8 @@ usage() {
 Uso: scripts/install.sh [OPÇÕES]
 
 Instala o runtime do Japu (agent-browser 0.45.1 e axe-core 4.14.1) e,
-quando aplicável, a CLI japu em Linux GNU x86_64 ou aarch64.
+quando aplicável, a CLI japu em Linux GNU (x86_64, aarch64) ou macOS
+(arm64, x86_64).
 
 Layout padrão:
   CLI:     $HOME/.local/share/japu/bin/japu
@@ -40,8 +46,8 @@ Opções:
                             (PREFIX padrão: $HOMEBREW_PREFIX).
   --binary ARQ              Instala a CLI a partir de um binário release local.
   --binary-sha256 HEX       Verifica o SHA-256 do binário da CLI.
-  --release VERSÃO          Baixa japu-linux-{x86_64,aarch64} da release
-                            (padrão: v0.2.3). Exige --binary-sha256 ou
+  --release VERSÃO          Baixa japu-{linux,macos}-{x86_64,aarch64} da release
+                            (padrão: v0.3.0). Exige --binary-sha256 ou
                             o asset <url>.sha256 publicado junto ao binário.
   --source DIR              Instala a CLI com cargo install --locked --path DIR.
   -h, --help                Mostra esta ajuda.
@@ -62,19 +68,32 @@ require_cmd() {
 }
 
 path_real() {
-    realpath -m -- "$1"
+    # GNU realpath -m accepts missing paths; BSD realpath (macOS) does not.
+    if realpath -m -- / >/dev/null 2>&1; then
+        realpath -m -- "$1"
+    else
+        realpath -- "$1" 2>/dev/null || printf '%s' "$1"
+    fi
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum -- "$1"
+    else
+        shasum -a 256 -- "$1"
+    fi
 }
 
 validate_sha256() {
     local value="$1"
     [[ "$value" =~ ^[0-9a-fA-F]{64}$ ]] || die "SHA-256 inválido: $value"
-    printf '%s' "${value,,}"
+    printf '%s' "$value" | tr 'A-F' 'a-f'
 }
 
 verify_sha256() {
     local file="$1" expected="$2" actual
     [[ -f "$file" ]] || die "arquivo ausente: $file"
-    actual="$(sha256sum -- "$file")"
+    actual="$(sha256_of "$file")"
     actual="${actual%% *}"
     [[ "$actual" == "$expected" ]] ||
         die "SHA-256 divergente para $file (esperado $expected, obtido $actual)"
@@ -201,7 +220,8 @@ install_file() {
         rm -f -- "$tmp"
         die "destino virou link simbólico; não sobrescrevo: $dest"
     fi
-    if ! mv -fT -- "$tmp" "$dest"; then
+    # $dest was checked above: absent or a regular file, never a directory.
+    if ! mv -f -- "$tmp" "$dest"; then
         rm -f -- "$tmp"
         die "não foi possível instalar $dest"
     fi
@@ -371,38 +391,61 @@ if [[ -n "$BINARY_SHA256" ]]; then
     BINARY_SHA256="$(validate_sha256 "$BINARY_SHA256")"
 fi
 
-# Plataforma: somente Linux GNU (glibc).
-[[ "$(uname -s)" == "Linux" ]] || die "suportado apenas Linux GNU"
-case "$(uname -m)" in
-    x86_64 | amd64)
+# Plataforma: Linux GNU (glibc) ou macOS.
+OS_NAME="$(uname -s)"
+case "$OS_NAME/$(uname -m)" in
+    Linux/x86_64 | Linux/amd64)
         ARCH="x64"
         RELEASE_ARCH="x86_64"
         AGENT_PKG_NAME="cli-linux-x64-gnu"
         AGENT_TGZ_SHA256="$AGENT_X64_TGZ_SHA256"
         AGENT_BIN_SHA256="$AGENT_X64_BIN_SHA256"
         ;;
-    aarch64 | arm64)
+    Linux/aarch64 | Linux/arm64)
         ARCH="arm64"
         RELEASE_ARCH="aarch64"
         AGENT_PKG_NAME="cli-linux-arm64-gnu"
         AGENT_TGZ_SHA256="$AGENT_ARM64_TGZ_SHA256"
         AGENT_BIN_SHA256="$AGENT_ARM64_BIN_SHA256"
         ;;
+    Darwin/arm64)
+        ARCH="arm64"
+        RELEASE_ARCH="aarch64"
+        AGENT_PKG_NAME="cli-darwin-arm64"
+        AGENT_TGZ_SHA256="$AGENT_DARWIN_ARM64_TGZ_SHA256"
+        AGENT_BIN_SHA256="$AGENT_DARWIN_ARM64_BIN_SHA256"
+        ;;
+    Darwin/x86_64)
+        ARCH="x64"
+        RELEASE_ARCH="x86_64"
+        AGENT_PKG_NAME="cli-darwin-x64"
+        AGENT_TGZ_SHA256="$AGENT_DARWIN_X64_TGZ_SHA256"
+        AGENT_BIN_SHA256="$AGENT_DARWIN_X64_BIN_SHA256"
+        ;;
     *)
-        die "arquitetura não suportada: $(uname -m) (use x86_64 ou aarch64)"
+        die "plataforma não suportada: $OS_NAME $(uname -m) (use Linux GNU ou macOS)"
         ;;
 esac
 
-GNU_GLIBC=0
-if command -v getconf >/dev/null 2>&1 && getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
-    GNU_GLIBC=1
-elif ldd --version 2>&1 | head -n 1 | grep -Eqi 'GNU libc|GLIBC'; then
-    GNU_GLIBC=1
+if [[ "$OS_NAME" == "Linux" ]]; then
+    PLATFORM="linux"
+    PLATFORM_LABEL="Linux GNU"
+    GNU_GLIBC=0
+    if command -v getconf >/dev/null 2>&1 && getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+        GNU_GLIBC=1
+    elif ldd --version 2>&1 | head -n 1 | grep -Eqi 'GNU libc|GLIBC'; then
+        GNU_GLIBC=1
+    fi
+    ((GNU_GLIBC == 1)) || die "suportado apenas Linux GNU com glibc"
+    require_cmd sha256sum
+else
+    PLATFORM="macos"
+    PLATFORM_LABEL="macOS"
+    [[ -x /usr/bin/sandbox-exec ]] || die "sandbox-exec ausente; o Japu exige Seatbelt no macOS"
+    require_cmd shasum
 fi
-((GNU_GLIBC == 1)) || die "suportado apenas Linux GNU com glibc"
 
 require_cmd curl
-require_cmd sha256sum
 require_cmd tar
 require_cmd realpath
 require_cmd readlink
@@ -466,7 +509,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-info "baixando runtime para Linux GNU $ARCH"
+info "baixando runtime para $PLATFORM_LABEL $ARCH"
 download_file "$AGENT_TGZ_URL" "$TMP_DIR/agent-browser.tgz"
 verify_sha256 "$TMP_DIR/agent-browser.tgz" "$AGENT_TGZ_SHA256"
 download_file "$AXE_TGZ_URL" "$TMP_DIR/axe-core.tgz"
@@ -504,8 +547,8 @@ if ((!RUNTIME_ONLY)); then
         [[ -f "$CLI_SRC" && ! -L "$CLI_SRC" && -x "$CLI_SRC" ]] ||
             die "cargo install não produziu bin/japu"
     else
-        RELEASE_URL="${RELEASE_BASE_URL}/${RELEASE_VERSION}/japu-linux-${RELEASE_ARCH}"
-        CLI_SRC="$TMP_DIR/japu-linux-${RELEASE_ARCH}"
+        RELEASE_URL="${RELEASE_BASE_URL}/${RELEASE_VERSION}/japu-${PLATFORM}-${RELEASE_ARCH}"
+        CLI_SRC="$TMP_DIR/japu-${PLATFORM}-${RELEASE_ARCH}"
         download_file "$RELEASE_URL" "$CLI_SRC"
         EXPECTED_BIN_SHA="$BINARY_SHA256"
         if [[ -z "$EXPECTED_BIN_SHA" ]]; then

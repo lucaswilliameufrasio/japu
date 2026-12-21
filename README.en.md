@@ -49,21 +49,23 @@ you can identify a page failure from what Japu writes in the terminal.
 
 ## Installation
 
-On GNU/Linux x86-64 or ARM64, use one of the browsers below, GNU `timeout`,
-Bubblewrap at `/usr/bin`, and permission for user and process namespaces.
-Japu works without an MCP server, profile, or harness marker.
+On GNU/Linux x86-64 or ARM64, use one of the browsers below, Bubblewrap at
+`/usr/bin`, and permission for user and process namespaces. On macOS arm64 or
+x86-64, isolation uses Seatbelt (`sandbox-exec`) and browsers live in
+`/Applications`. Japu works without an MCP server, profile, or harness marker.
 
 To install the published binary and its runtime without compiling or changing
 system packages:
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.3/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.0/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
-The installer selects `japu-linux-x86_64` or `japu-linux-aarch64`, verifies the
-published SHA-256 checksums, installs into `~/.local/share/japu`, copies the
-runtime next to it, and links `~/.local/bin/japu`. Read the
+The installer selects `japu-linux-x86_64`, `japu-linux-aarch64`,
+`japu-macos-aarch64`, or `japu-macos-x86_64`, verifies the published SHA-256
+checksums, installs into `~/.local/share/japu`, copies the platform runtime
+next to it, and links `~/.local/bin/japu`. Read the
 [installation, Cargo, and Homebrew guide](docs/install.md) before running it and
 for requirements and limits. To build from source:
 
@@ -77,8 +79,10 @@ export PATH="$PWD/target/release:$PATH"
 japu doctor
 ```
 
-With Firefox installed, look for `OK: Bubblewrap, TCP local, /usr/bin/firefox`.
-For another browser, use `japu --browser brave doctor`,
+On macOS, use `@agent-browser/cli-darwin-${arch}` (`arch` is `arm64` or
+`x64`) instead of `cli-linux-${arch}-gnu`. With Firefox installed, look for
+`OK: Bubblewrap, TCP local, /usr/bin/firefox e agent-browser 0.45.1` on Linux
+or `OK: Seatbelt, TCP local, /Applications/Firefox.app/Contents/MacOS/firefox e agent-browser 0.45.1` on macOS. For another browser, use `japu --browser brave doctor`,
 `japu --browser chromium doctor`, or `japu --browser chrome doctor`, keeping the
 option before the command.
 
@@ -95,12 +99,19 @@ local engine. To use `japu` in other terminals, create a symbolic link to
 - `chrome`: Google Chrome at `/opt/google/chrome/chrome` or a system launcher in
   `/usr/bin`.
 
+On macOS, the paths are under `/Applications` (see [macOS](docs/macos.md)):
+
+- `firefox` (default): `/Applications/Firefox.app/Contents/MacOS/firefox`.
+- `chrome`: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
+- `brave`: `/Applications/Brave Browser.app/Contents/MacOS/Brave Browser`.
+- `chromium`: `/Applications/Chromium.app/Contents/MacOS/Chromium`.
+
 `doctor` reports the selected executable and tests opening a TCP connection on
 loopback. If the harness sandbox denies sockets, the check exits with code 2.
 Run it in an environment that permits local testing. The default Codex sandbox
 tested here blocked even creating a local TCP socket; see
-[the Codex sandbox note](docs/codex-sandbox.md). For macOS and Safari, see the
-[open macOS tasks](docs/macos-safari.md).
+[the Codex sandbox note](docs/codex-sandbox.md). For macOS and the Safari block,
+see [docs/macos.md](docs/macos.md).
 
 ## Commands
 
@@ -133,8 +144,9 @@ session. In `run`, the text expectations were also met. The interaction happens
 once; only the final state is resized. A confirmation on screen by itself does
 not prove that the server saved the data.
 
-Japu errors return 2. Bubblewrap itself may fail before Japu starts; check for
-`PASS` or `FAIL` in `verify` and `run`. `audit` is informational. `verify`
+Japu errors return 2. Isolation itself (Bubblewrap on Linux, Seatbelt on
+macOS) may fail before Japu starts; check for `PASS` or `FAIL` in `verify` and
+`run`. `audit` is informational. `verify`
 fails horizontal overflow, controls partially outside the width, a center
 covered by another element (except `inert` controls, such as those behind a
 modal), an apparently empty page, unlabeled controls,
@@ -180,9 +192,10 @@ attributes and does not implement the full W3C algorithm.
 
 - Japu respects terminal permissions and does not manage profiles. Each call
   creates a Bubblewrap environment with isolated processes, `/tmp` in memory,
-  a clean environment, and system files mounted read-only. The browser does
-  not receive the home folder, the project, or the user's sockets. If
-  isolation fails, there is no fallback execution outside it.
+  a clean environment, and system files mounted read-only. On macOS, isolation
+  uses Seatbelt, with the differences described in [docs/macos.md](docs/macos.md).
+  The browser does not receive the home folder, the project, or the user's
+  sockets. If isolation fails, there is no fallback execution outside it.
 - HTTP on `localhost` or `127.0.0.1`, without query, fragment, or credentials.
   The network is shared with the host to reach the local server. The browser's
   domain list restricts the host, not the port; it does not replace a

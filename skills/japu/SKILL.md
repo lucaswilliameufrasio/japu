@@ -4,8 +4,9 @@ description: Validate a trusted local frontend delivery in Firefox, Brave or Chr
 ---
 
 Run `japu doctor` from the current harness. If missing from PATH, prepend
-`$HOME/.local/bin`. The CLI uses Bubblewrap and an installed browser independently
-of MCP. Respect the harness's permissions. Never change profiles or enable
+`$HOME/.local/bin`. The CLI uses Bubblewrap on Linux or Seatbelt on macOS and
+an installed browser independently of MCP. Respect the harness's permissions.
+Never change profiles or enable
 tools to run it. Use only the project's trusted local test server.
 
 - `japu verify http://127.0.0.1:3000` checks three sizes, console, JS, HTTP,

@@ -52,21 +52,24 @@ identificar uma falha na página pelo que o Japu escreve no terminal.
 
 ## Instalação
 
-Em Linux GNU x86-64 ou ARM64, use um dos navegadores abaixo, GNU `timeout`,
-Bubblewrap em `/usr/bin` e permissionamento para namespaces de usuário e de
-processos. O Japu funciona sem servidor MCP, perfil ou marcador de harness.
+Em Linux GNU x86-64 ou ARM64, use um dos navegadores abaixo, Bubblewrap em
+`/usr/bin` e permissionamento para namespaces de usuário e de processos. Em
+macOS arm64 ou x86-64, o isolamento usa o Seatbelt (`sandbox-exec`) e os
+navegadores ficam em `/Applications`. O Japu funciona sem servidor MCP, perfil
+ou marcador de harness.
 
 Para instalar o binário publicado e o runtime (sem compilar nem instalar
 pacotes do sistema):
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.2.3/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.0/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
-O instalador escolhe `japu-linux-x86_64` ou `japu-linux-aarch64`, confere os
-SHA-256 publicados, instala em `~/.local/share/japu`, copia o runtime para o
-mesmo prefixo e cria o link `~/.local/bin/japu`. Confira [instalação,
+O instalador escolhe `japu-linux-x86_64`, `japu-linux-aarch64`,
+`japu-macos-aarch64` ou `japu-macos-x86_64`, confere os SHA-256 publicados,
+instala em `~/.local/share/japu`, copia o runtime da plataforma para o mesmo
+prefixo e cria o link `~/.local/bin/japu`. Confira [instalação,
 Cargo e Homebrew](docs/install.md) antes de executar e para os requisitos e
 os limites do instalador. Para compilar a partir do código-fonte:
 
@@ -80,8 +83,12 @@ export PATH="$PWD/target/release:$PATH"
 japu doctor
 ```
 
-Com Firefox instalado, procure `OK: Bubblewrap, TCP local, /usr/bin/firefox`.
-Para outro navegador, use `japu --browser brave doctor` ou
+No macOS, use `@agent-browser/cli-darwin-${arch}` (`arch` é `arm64` ou
+`x64`) no lugar de `cli-linux-${arch}-gnu`. Com Firefox instalado, procure
+`OK: Bubblewrap, TCP local, /usr/bin/firefox e agent-browser 0.45.1` no Linux
+ou `OK: Seatbelt, TCP local, /Applications/Firefox.app/Contents/MacOS/firefox e
+agent-browser 0.45.1` no macOS. Para outro navegador, use
+`japu --browser brave doctor` ou
 `japu --browser chromium doctor` e mantenha a opção antes do comando.
 
 O `export` vale para o terminal atual. `cargo clean` apaga também o motor
@@ -96,12 +103,19 @@ Mantenha `target/runtime` ao lado de `target/release`.
   usa a versão mais recente de Chrome for Testing já disponível no cache
   padrão do Playwright. Apenas a pasta dessa distribuição é montada para leitura.
 
+No macOS, os caminhos ficam em `/Applications` (veja [macOS](docs/macos.md)):
+
+- `firefox` (padrão): `/Applications/Firefox.app/Contents/MacOS/firefox`.
+- `chrome`: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`.
+- `brave`: `/Applications/Brave Browser.app/Contents/MacOS/Brave Browser`.
+- `chromium`: `/Applications/Chromium.app/Contents/MacOS/Chromium`.
+
 `doctor` informa o executável selecionado e testa a abertura de uma conexão
 TCP em loopback. Se o sandbox do harness negar sockets, a verificação termina
 com código 2. Execute em ambiente com permissão para testes locais.
 O sandbox padrão do Codex testado bloqueou até a criação do socket TCP.
-Nesse caso registre a limitação, sem mudar permissões. Para o Mac, consulte
-as [pendências de macOS e Safari](docs/macos-safari.md).
+Nesse caso registre a limitação, sem mudar permissões. Para macOS e o
+bloqueio do Safari, consulte [docs/macos.md](docs/macos.md).
 
 ## Comandos
 
@@ -133,8 +147,9 @@ sessão. Em `run`, as expectativas de texto também foram atendidas. A interaç�
 acontece uma vez; só o estado final é redimensionado. Uma confirmação na tela
 por si só não comprova que o servidor salvou os dados.
 
-Erros do Japu retornam 2. O próprio Bubblewrap pode falhar antes do Japu
-iniciar; confira a presença de `PASS` ou `FAIL` em `verify` e `run`.
+Erros do Japu retornam 2. O próprio isolamento (Bubblewrap no Linux, Seatbelt
+no macOS) pode falhar antes do Japu iniciar; confira a presença de `PASS` ou
+`FAIL` em `verify` e `run`.
 `audit` é informativo. `verify`
 reprova overflow horizontal, controles parcialmente fora da largura, centro
 encoberto por outro elemento (exceto controles `inert`, como os atrás de um
@@ -180,6 +195,8 @@ rótulos e atributos comuns, sem implementar o algoritmo completo do W3C.
 - O Japu respeita as permissões do terminal e não gerencia perfis. Cada
   chamada cria um ambiente Bubblewrap com processos isolados, `/tmp` em
   memória, ambiente limpo e arquivos de sistema montados para leitura.
+  No macOS, o isolamento é feito pelo Seatbelt, com as diferenças descritas
+  em [docs/macos.md](docs/macos.md).
   O navegador não recebe a pasta pessoal, o projeto ou os sockets do usuário.
   Se o isolamento falhar, não há execução alternativa fora dele.
 - HTTP em `localhost` ou `127.0.0.1`, sem query, fragmento ou credenciais.

@@ -150,13 +150,36 @@ fn audit(browser: &Browser, responsive: bool, options: &[&str]) -> Result<bool> 
     Ok(passed && failures.is_empty() && console.is_empty() && errors.is_empty())
 }
 
+// Bubblewrap's reaper is PID 1 and runs this binary as PID 2 inside the new
+// PID namespace (/home may exist only as parent dirs for a relocated ELF
+// interpreter). On macOS the kernel must report this process as sandboxed.
+#[cfg(not(target_os = "macos"))]
+fn isolated() -> bool {
+    std::process::id() == 2 && std::path::Path::new("/app/japu").is_file()
+}
+
+#[cfg(target_os = "macos")]
+fn isolated() -> bool {
+    unsafe extern "C" {
+        fn sandbox_check(pid: i32, operation: *const std::ffi::c_char, kind: i32, ...) -> i32;
+    }
+    env::var("JAPU_SANDBOX").as_deref() == Ok("seatbelt")
+        && unsafe { sandbox_check(std::process::id() as i32, std::ptr::null(), 0) } == 1
+}
+
+fn inside() -> bool {
+    if cfg!(target_os = "macos") {
+        env::var_os("JAPU_SANDBOX").is_some()
+    } else {
+        env::current_exe().ok().as_deref() == Some(std::path::Path::new("/app/japu"))
+    }
+}
+
 fn run(args: &[&str]) -> Result<bool> {
-    // Bubblewrap's reaper is PID 1 and runs this binary as PID 2 inside the
-    // new PID namespace. /home may exist only as parent dirs for a relocated
-    // ELF interpreter, never as the host home tree.
-    if std::process::id() != 2 || !std::path::Path::new("/app/japu").is_file() {
+    if !isolated() {
         return Err("Isolamento não confirmado");
     }
+    browser::watch_parent();
     let options = args;
     let args: Vec<_> = args
         .iter()
@@ -171,7 +194,10 @@ fn run(args: &[&str]) -> Result<bool> {
     let (url, responsive, verify) = match args {
         ["doctor"] => {
             let path = check(engine)?;
-            println!("OK: Bubblewrap, TCP local, {path} e agent-browser 0.45.1");
+            println!(
+                "OK: {}, TCP local, {path} e agent-browser 0.45.1",
+                browser::SANDBOX
+            );
             return Ok(true);
         }
         ["--help" | "-h"] => {
@@ -214,7 +240,7 @@ fn run(args: &[&str]) -> Result<bool> {
 fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let input = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let result = if env::current_exe().ok().as_deref() == Some(std::path::Path::new("/app/japu")) {
+    let result = if inside() {
         run(&input)
     } else if input == ["mcp"] {
         mcp::serve()

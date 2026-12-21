@@ -46,7 +46,8 @@ pub fn check(browser: &Browser, options: &[&str]) -> Result<bool> {
         passed = broken.is_empty();
     }
     if options.contains(&"--axe") {
-        let source = std::fs::read_to_string("/app/axe.js").map_err(|_| "axe-core indisponível")?;
+        let source = std::fs::read_to_string(crate::browser::axe_path())
+            .map_err(|_| "axe-core indisponível")?;
         let script = format!(
             "(async()=>{{\n{source}\nreturn (await window.axe.run(document,{{resultTypes:['violations']}})).violations.map(v=>[v.id,v.nodes.length])}})()"
         );

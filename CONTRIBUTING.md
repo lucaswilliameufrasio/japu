@@ -12,7 +12,7 @@ pessoas e agentes, e o isolamento precisa continuar intacto.
   issues, testes, exemplos, capturas ou commits.
 - Mantenha o escopo do projeto: HTTP apenas em `localhost` ou `127.0.0.1`, sem
   query, fragmento ou credenciais, e cada execução em uma sessão isolada pelo
-  Bubblewrap.
+  Bubblewrap no Linux ou pelo Seatbelt no macOS.
 - Mudanças que enfraqueçam o isolamento, a sanitização dos diagnósticos ou as
   restrições de rede precisam de justificativa explícita.
 

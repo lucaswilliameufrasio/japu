@@ -25,7 +25,8 @@ A resposta de `tools/list` tem cerca de 1,1 KB (1130 bytes na versão atual).
 fora do MCP: use a CLI para eles.
 
 Cada chamada executa o próprio binário como um processo da CLI, sem shell,
-com o mesmo isolamento Bubblewrap e o mesmo texto de saída. O servidor valida
+com o mesmo isolamento (Bubblewrap no Linux, Seatbelt no macOS) e o mesmo
+texto de saída. O servidor valida
 os argumentos antes, atende uma chamada por vez e encerra o processo após
 180 s. `isError` vale `true` quando a saída não é 0: com `FAIL` no fim, é um
 achado; com `ERROR exit=N`, a execução ficou incompleta.
