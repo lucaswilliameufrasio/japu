@@ -124,7 +124,7 @@ Limites e cuidados dessa comparação:
 
 ## Amostra registrada
 
-Coletada em 2026-12-19T15:37:09+00:00 na tag `v0.2.2` (commit `639bcfc`),
+Coletada em 2026-12-21T22:01:11+00:00 na tag `v0.3.1` (commit `7dd4445`),
 com a árvore limpa desse commit e o `benchmarks/run.py` deste repositório,
 usando:
 
@@ -138,18 +138,18 @@ Ambiente: Linux 7.3.4-1-cachyos x86_64, Python 3.12.13 (via `uv`),
 `/home/lucaseufrasio/.local/bin/japu`).
 
 ```text
-commit: 639bcfc
-data_utc: 2026-12-19T15:37:09+00:00
+commit: 7dd4445
+data_utc: 2026-12-21T22:01:11+00:00
 japu: /home/lucaseufrasio/.local/lib/japu/bin/japu (navegador=firefox)
 codificador: o200k_base (tiktoken 0.14.0)
 plataforma: Linux 7.3.4-1-cachyos x86_64
 execucoes_por_caso: 3
 
 caso         codigo  veredito  tokens  tempo_med_s  rss_pico_mib
-inspect      0       -         28      2.01         1037.6
-verify       0       PASS      38      2.13         1292.9
-run          0       PASS      47      2.27         1326.8
-verify_fail  1       FAIL      137     2.15         1303.3
+inspect      0       -         28      1.83         1055.8
+verify       0       PASS      38      1.95         1072.1
+run          0       PASS      47      2.08         1317.3
+verify_fail  1       FAIL      137     1.94         1064.6
 
 snapshot_completo: 64 tokens (agent-browser snapshot, Firefox)
 japu_inspect: 28 tokens = 43.8% do snapshot (snapshot tem 2.29x mais tokens)
@@ -159,4 +159,4 @@ benchmark: OK
 
 Os tempos e o RSS são observações desta máquina sob a carga do momento; repita
 o comando no seu ambiente e registre o commit e as versões ao comparar. A
-diferença de tokens é estável entre as versões 0.2.0 e 0.2.2.
+diferença de tokens é estável entre as versões 0.2.0 e 0.3.1.
