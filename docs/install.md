@@ -12,6 +12,14 @@ Bubblewrap. Para uma visão rápida dos comandos, veja também o
   Bubblewrap.
 - macOS em `arm64` ou `x86_64`, com Seatbelt via `sandbox-exec` e navegadores
   em `/Applications`.
+- Em Linux ARM64, o binário 0.3.1 foi testado com Firefox e Brave em um runner
+  Ubuntu 24.04 do GitHub. Para repetir, acione manualmente o workflow
+  `linux-arm64.yml`.
+- O Ubuntu 24.04 restringe por padrão namespaces de usuário sem privilégio, de
+  que o Bubblewrap precisa. Se `sysctl kernel.apparmor_restrict_unprivileged_userns`
+  mostrar `1` e o `doctor` falhar, peça ao administrador um perfil AppArmor que
+  permita `userns` para `/usr/bin/bwrap`. O workflow desliga a restrição só
+  porque o runner é descartável; evite isso na sua máquina.
 - musl/Alpine e outras arquiteturas são recusados pelo instalador.
 - Requisitos do instalador: `bash`, `curl`, `tar`, `realpath`, `readlink`,
   `mktemp` e utilitários básicos (`cp`, `mv`, `ln`, `grep`, `head`). No Linux,
