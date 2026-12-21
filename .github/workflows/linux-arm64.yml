@@ -1,0 +1,75 @@
+# Manual only: other checks run locally. Exercises real browsers on ARM64.
+name: Linux ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-arm64
+  cancel-in-progress: true
+
+jobs:
+  browsers:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Bubblewrap, Firefox and Brave
+        run: |
+          set -euo pipefail
+          sudo install -d -m 755 /etc/apt/keyrings
+          curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg -o mozilla.asc
+          gpg --show-keys --with-colons mozilla.asc | grep -q '^fpr:::::::::35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3:$'
+          sudo install -m 644 mozilla.asc /etc/apt/keyrings/mozilla.asc
+          curl -fsSL https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg -o brave.gpg
+          echo 'c85e85aa3d1783ffaa649ee8dbbc22af7f87192d304602d37e3018226b394788  brave.gpg' | sha256sum -c -
+          sudo install -m 644 brave.gpg /etc/apt/keyrings/brave.gpg
+          rm mozilla.asc brave.gpg
+          echo 'deb [signed-by=/etc/apt/keyrings/mozilla.asc] https://packages.mozilla.org/apt mozilla main' | sudo tee /etc/apt/sources.list.d/mozilla.list
+          echo 'deb [signed-by=/etc/apt/keyrings/brave.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main' | sudo tee /etc/apt/sources.list.d/brave.list
+          # Ubuntu's own firefox package only redirects to Snap.
+          printf 'Package: firefox*\nPin: origin packages.mozilla.org\nPin-Priority: 1001\n' | sudo tee /etc/apt/preferences.d/mozilla
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --allow-downgrades bubblewrap firefox brave-browser
+          # Ubuntu 24.04 blocks the user namespaces Bubblewrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          uname -m; bwrap --version; firefox --version; brave-browser --version
+
+      - name: Build and unit tests
+        run: |
+          set -euo pipefail
+          bash scripts/install.sh --runtime-only --prefix "$PWD/target"
+          cargo test --locked
+          cargo build --locked
+          cargo build --release --locked
+
+      - name: Browser tests from source
+        env:
+          BROWSERS: firefox,brave
+        run: |
+          set -euo pipefail
+          for browser in firefox brave; do
+            target/release/japu --browser "$browser" doctor
+            python3 tests/firefox.py "$browser"
+            BROWSER_TEST="$browser" python3 tests/options.py
+          done
+          python3 tests/mcp.py
+          python3 tests/isolation.py
+          python3 tests/install.py
+
+      - name: Published ARM64 binary
+        run: |
+          set -euo pipefail
+          bash scripts/install.sh
+          japu="$HOME/.local/bin/japu"
+          file -L "$japu"
+          "$japu" --version
+          "$japu" doctor
+          JAPU="$japu" python3 tests/options.py
+          JAPU="$japu" BROWSERS=firefox,brave python3 tests/isolation.py
