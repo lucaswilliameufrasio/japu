@@ -163,6 +163,10 @@ e textos do DOM ficam fora dos seletores. As falhas HTTP incluem método,
 status e categoria. As exceções JS incluem classe e posição quando disponíveis.
 Mensagens arbitrárias e URLs não são reproduzidas.
 
+Para harnesses sem acesso ao terminal, há um [modo MCP opcional](docs/mcp.md)
+(`japu mcp`). Com terminal disponível, prefira a CLI: as ferramentas MCP
+ocupam contexto em toda sessão.
+
 Para contraste, o Japu usa 4,5:1 para texto comum e 3:1 para texto grande
 (24 px ou 18,667 px em negrito). A medição percorre os estilos dos ancestrais
 até encontrar uma cor de fundo sólida. Gradientes, transparências parciais
@@ -200,6 +204,7 @@ python3 tests/firefox.py
 python3 tests/firefox.py brave
 python3 tests/firefox.py chromium
 python3 tests/options.py
+cargo build --release --locked && python3 tests/mcp.py
 ```
 
 A integração cria um servidor HTTP local em porta aleatória e exige o mesmo

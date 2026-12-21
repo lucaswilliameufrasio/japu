@@ -2,7 +2,8 @@
 
 Use o [exemplo local](primeiros-passos.md) na porta 8765. As opções abaixo
 funcionam com `verify` e `run`. Uma nova chamada cria outra sessão. Confira
-primeiro `japu --version` e `japu doctor`.
+primeiro `japu --version` e `japu doctor`. Sem terminal, o
+[modo MCP](mcp.md) oferece `checks` e `failures_only`.
 
 ## Comparar antes e depois
 

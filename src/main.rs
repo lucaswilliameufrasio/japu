@@ -2,6 +2,7 @@ mod browser;
 mod diagnostics;
 mod extras;
 mod journey;
+mod mcp;
 mod report;
 
 use browser::{Browser, check};
@@ -11,7 +12,8 @@ type Result<T> = std::result::Result<T, &'static str>;
 const HELP: &str = "japu [--browser firefox|brave|chromium|chrome] doctor | inspect URL | audit URL [--responsive] | verify URL | run URL < steps.json
 Opções: --json --tokens N --failures-only --diff BASE.json
 Auditoria: --axe --links --metrics --screenshot FILE.png
-URL: http://localhost:3000 ou http://127.0.0.1:3000";
+URL: http://localhost:3000 ou http://127.0.0.1:3000
+MCP opcional (stdio): japu mcp";
 
 fn host(url: &str) -> Result<&str> {
     let invalid = "Use HTTP local sem credenciais, query ou fragmento";
@@ -214,6 +216,8 @@ fn main() -> ExitCode {
     let input = args.iter().map(String::as_str).collect::<Vec<_>>();
     let result = if env::current_exe().ok().as_deref() == Some(std::path::Path::new("/app/japu")) {
         run(&input)
+    } else if input == ["mcp"] {
+        mcp::serve()
     } else {
         report::launch(&input)
     };

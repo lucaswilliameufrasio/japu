@@ -157,6 +157,11 @@ japu verify http://localhost:3000 --diff before.json --failures-only
 japu verify http://localhost:3000 --axe --links --metrics
 ```
 
+For harnesses without terminal access there is an opt-in
+[MCP stdio mode](docs/mcp.md) (`japu mcp`, in Portuguese) exposing `doctor`,
+`verify` and `run`. Prefer the CLI when a shell is available: MCP tool
+schemas take context in every session.
+
 The report includes up to six structural CSS selectors per screen size. The
 overflow selector is a candidate for investigation. Identifiers, classes, and
 DOM text stay out of the selectors. HTTP failures include method, status, and
@@ -200,6 +205,7 @@ python3 tests/firefox.py brave
 python3 tests/firefox.py chromium
 python3 tests/options.py
 python3 tests/install.py
+cargo build --release --locked && python3 tests/mcp.py
 ```
 
 The integration test starts a local HTTP server on a random port and requires

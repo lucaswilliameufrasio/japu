@@ -34,5 +34,7 @@ JSON
 Use a final visible text assertion. Never submit real transactions or secrets.
 For `run` and `verify`, require exit 0 with PASS. Exit 1 with FAIL means a
 finding. Treat missing verdicts or other codes as incomplete.
+An opt-in MCP mode (`japu mcp`, docs/mcp.md) exists for harnesses without a
+shell; prefer these CLI commands whenever a shell is available.
 Report tested actions, findings and missing coverage. Request visual evidence
 only when the task needs it; the checks cannot assess aesthetics.
