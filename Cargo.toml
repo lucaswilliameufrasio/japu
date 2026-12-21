@@ -1,6 +1,6 @@
 [package]
 name = "japu"
-version = "0.3.0"
+version = "0.3.1"
 license = "MIT"
 description = "Text-based local frontend checks in isolated browsers"
 repository = "https://github.com/lucaswilliameufrasio/japu"

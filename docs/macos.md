@@ -11,7 +11,7 @@ compilado no mesmo Mac, mas não foi executado em hardware Intel.
 ## Instalação
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.0/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/install.sh -o japu-install.sh
 bash japu-install.sh
 japu doctor
 ```
@@ -42,15 +42,23 @@ perfil.
 
 - **Arquivos:** leitura e escrita negadas em `/Users` (todas as contas), em
   `/Volumes`, na pasta da conta e em `$HOME`. As exceções são:
-  - leitura dos três arquivos do runtime (CLI, agent-browser e axe-core);
+  - leitura da CLI e do axe-core (o agent-browser roda de uma cópia na sessão);
   - leitura de metadados (`stat`, sem conteúdo nem listagem) de `~`,
     `~/Library`, `~/Library/Application Support` e `~/Library/Caches`, que o
     Firefox consulta ao iniciar.
+- **Escrita:** negada em todo o sistema, exceto na árvore privada da sessão e
+  em dispositivos como `/dev/null`.
+- **Temporários:** leitura negada em `/private/tmp`, `/private/var/tmp` e
+  `/private/var/folders`, onde outros apps guardam arquivos.
+- **Outros apps:** abrir apps (`open`), enviar Apple Events e criar tarefas no
+  `launchd` são negados, porque o novo processo ficaria fora do perfil.
 - **Sessão:** pasta, perfil do navegador e sockets ficam numa árvore privada
   (`$TMPDIR/japu-<pid>-<n>`, modo 0700), apagada ao final.
-- **Rede:** saída só para loopback (`localhost:*`). Sockets Unix só dentro da
+- **Rede:** saída só para o próprio Mac (`localhost:*`). Sockets Unix só dentro da
   árvore privada, o que também corta DNS e serviços locais. Além disso, o
-  agent-browser mantém `--allowed-domains`.
+  agent-browser mantém `--allowed-domains`. Para o Seatbelt, `localhost`
+  inclui o IP do Mac na rede local; nesse endereço, só `--allowed-domains`
+  bloqueia. Outras máquinas são bloqueadas pelos dois.
 - **Serviços:** acesso negado ao Chaveiro (`SecurityServer`/`securityd`) e à
   área de transferência (`pasteboard`). O Chrome recebe `--use-mock-keychain`.
 - **Ambiente:** limpo; só `PATH`, `HOME` e `TMPDIR` apontando para a árvore
@@ -63,7 +71,8 @@ termina com código 2 se não estiver confinado.
 
 - **Sistema de arquivos:** o Bubblewrap monta só `/usr` e alguns arquivos de
   `/etc`. O Seatbelt parte de `allow default` e nega áreas pessoais, então o
-  navegador ainda lê `/Applications`, `/Library`, `/etc` e `/private/var`.
+  navegador ainda lê `/Applications`, `/Library`, `/etc` e partes de
+  `/private/var`.
 - **Sandbox interno do navegador:** o sandbox próprio do Chromium e o do
   Firefox não conseguem se aninhar dentro de outro perfil Seatbelt. Por isso o
   Japu passa `--no-sandbox` aos navegadores Chromium e desliga os sandboxes de
@@ -81,21 +90,22 @@ termina com código 2 se não estiver confinado.
 Com o código-fonte e o runtime em `target/runtime`:
 
 ```sh
+cargo test --locked
 cargo build --locked && cargo build --release --locked
 for b in firefox chrome brave; do python3 tests/firefox.py "$b"; done
 python3 tests/options.py
 python3 tests/mcp.py
+python3 tests/isolation.py
 ```
 
-Resultado em 2026-12-21: todos com código 0. Testes adicionais de aceitação:
-
-- três sessões simultâneas (Firefox, Chrome e Brave);
-- uma imagem apontando para um segundo host da rede local, que não recebeu
-  nenhuma requisição e apareceu como `GET sem resposta` e `FAIL`;
-- `SIGINT` e `SIGKILL` no processo pai durante a execução, sem processos nem
-  diretórios remanescentes;
-- leitura de `~/.ssh`, DNS, área de transferência e rede externa negadas
-  dentro do perfil.
+- `cargo test` sonda o mesmo perfil usado em produção. Cada comando roda também
+  fora do perfil, para distinguir "negado" de "não funcionaria de todo modo".
+  Cobre leitura da pasta pessoal e de temporários alheios, escrita, área de
+  transferência, DNS e rede externa (precisa de internet para o controle).
+  Chaveiro, `open` e Apple Events usam o veredito de `sandbox_check()`.
+- `tests/isolation.py` abre os navegadores ao mesmo tempo, confirma que um
+  subrecurso em outro endereço não é requisitado e envia `SIGINT` e `SIGKILL`
+  ao processo pai, exigindo que não sobrem processos nem pastas de sessão.
 
 ## Safari
 

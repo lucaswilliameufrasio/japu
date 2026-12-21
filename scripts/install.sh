@@ -6,7 +6,7 @@ umask 022
 
 AGENT_BROWSER_VERSION="0.45.1"
 AXE_CORE_VERSION="4.14.1"
-DEFAULT_RELEASE_VERSION="v0.3.0"
+DEFAULT_RELEASE_VERSION="v0.3.1"
 RELEASE_BASE_URL="https://github.com/lucaswilliameufrasio/japu/releases/download"
 
 # Packages published on registry.npmjs.org. The archives and the extracted files
@@ -47,7 +47,7 @@ Opções:
   --binary ARQ              Instala a CLI a partir de um binário release local.
   --binary-sha256 HEX       Verifica o SHA-256 do binário da CLI.
   --release VERSÃO          Baixa japu-{linux,macos}-{x86_64,aarch64} da release
-                            (padrão: v0.3.0). Exige --binary-sha256 ou
+                            (padrão: v0.3.1). Exige --binary-sha256 ou
                             o asset <url>.sha256 publicado junto ao binário.
   --source DIR              Instala a CLI com cargo install --locked --path DIR.
   -h, --help                Mostra esta ajuda.

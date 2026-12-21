@@ -28,6 +28,41 @@ fn inner(linux: &str, variable: &str) -> PathBuf {
     }
 }
 
+// Browsers may detach from the group, but their command lines carry the private
+// tree. A dying process can still recreate files, so retry until it is gone.
+fn clear(work: &Path) -> bool {
+    for _ in 0..50 {
+        let _ = Command::new("/usr/bin/pkill")
+            .args(["-9", "-f"])
+            .arg(work)
+            .status();
+        if fs::remove_dir_all(work).is_ok() || !work.exists() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
+static PARENT: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+
+fn orphaned() -> bool {
+    unsafe extern "C" {
+        fn getppid() -> i32;
+    }
+    PARENT
+        .get()
+        .is_some_and(|parent| unsafe { getppid() } != *parent)
+}
+
+// Once orphaned, only the watcher may act: starting another driver or exiting
+// early would leave the session behind. The watcher ends this process.
+pub fn yield_if_orphaned() {
+    while orphaned() {
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
 // macOS has no --die-with-parent: if the launcher disappears (Ctrl-C, MCP
 // timeout, SIGKILL), stop the browser tree and delete the private session.
 pub fn watch_parent() {
@@ -37,7 +72,7 @@ pub fn watch_parent() {
     unsafe extern "C" {
         fn getppid() -> i32;
     }
-    let parent = unsafe { getppid() };
+    let _ = PARENT.set(unsafe { getppid() });
     let work = env::var_os("HOME")
         .map(PathBuf::from)
         .and_then(|h| h.parent().map(Path::to_path_buf))
@@ -49,15 +84,11 @@ pub fn watch_parent() {
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(Duration::from_millis(250));
-            if unsafe { getppid() } == parent {
+            if !orphaned() {
                 continue;
             }
             if let Some(work) = &work {
-                let _ = Command::new("/usr/bin/pkill")
-                    .args(["-9", "-f"])
-                    .arg(work)
-                    .status();
-                let _ = fs::remove_dir_all(work);
+                let _ = clear(work);
             }
             unsafe { kill(0, 9) };
         }
@@ -214,11 +245,20 @@ fn account_home() -> Option<PathBuf> {
     env::var_os("HOME").map(PathBuf::from)
 }
 
+// Everything the profile may grant. Paths are canonical because Seatbelt
+// matches the resolved path, not the one the caller typed.
+struct Grants<'a> {
+    home: &'a Path,
+    variable: &'a Path,
+    work: &'a Path,
+    readable: Vec<&'a Path>,
+}
+
 // macOS: one Seatbelt profile covers the driver, the browser and every child.
-// Personal files, other users, Keychain, pasteboard, DNS and non-loopback
-// network are denied; the session lives in a private temporary tree.
-fn seatbelt(exe: &Path, engine: &Path, axe: &Path, args: &[&str]) -> Result<std::process::Output> {
-    let canonical = |p: &Path| fs::canonicalize(p).map_err(|_| "Caminho do runtime indisponível");
+// Later rules win, so the private tree is allowed last. Writes are denied by
+// default; so are personal files, other apps' temporary files, Keychain,
+// pasteboard, DNS, non-loopback network and launching apps outside the profile.
+fn profile(grants: &Grants) -> Result<String> {
     let quote = |p: &Path| -> Result<String> {
         let text = p.to_str().ok_or("Caminho não UTF-8")?;
         if text.contains(['"', '\\', '\n']) {
@@ -226,6 +266,53 @@ fn seatbelt(exe: &Path, engine: &Path, axe: &Path, args: &[&str]) -> Result<std:
         }
         Ok(format!("\"{text}\""))
     };
+    let literals = |paths: &[PathBuf]| -> Result<String> {
+        let mut out = vec![];
+        for path in paths {
+            out.push(format!("(literal {})", quote(path)?));
+        }
+        Ok(out.join(" "))
+    };
+    let readable: Vec<_> = grants.readable.iter().map(|p| p.to_path_buf()).collect();
+    let mut metadata = vec![
+        grants.home.to_path_buf(),
+        grants.home.join("Library"),
+        grants.home.join("Library/Application Support"),
+        grants.home.join("Library/Caches"),
+    ];
+    metadata.extend(grants.work.ancestors().skip(1).map(Path::to_path_buf));
+    Ok(format!(
+        r#"(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket (subpath {work})))
+(deny mach-lookup
+  (global-name "com.apple.SecurityServer")
+  (global-name "com.apple.securityd")
+  (global-name "com.apple.securityd.xpc")
+  (global-name "com.apple.pasteboard.1"))
+(deny lsopen)
+(deny appleevent-send)
+(deny job-creation)
+(deny file-write*)
+(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper") (literal "/dev/tty"))
+(deny file-read* (subpath "/Users") (subpath "/Volumes") (subpath {home}) (subpath {variable}))
+(deny file-read* (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath "/private/var/folders"))
+(allow file-read-metadata {metadata})
+(allow file-read* {readable})
+(allow file-read* file-write* (subpath {work}))
+"#,
+        work = quote(grants.work)?,
+        home = quote(grants.home)?,
+        variable = quote(grants.variable)?,
+        metadata = literals(&metadata)?,
+        readable = literals(&readable)?,
+    ))
+}
+
+fn seatbelt(exe: &Path, engine: &Path, axe: &Path, args: &[&str]) -> Result<std::process::Output> {
+    let canonical = |p: &Path| fs::canonicalize(p).map_err(|_| "Caminho do runtime indisponível");
     let home = canonical(&account_home().ok_or("Pasta da conta indisponível")?)?;
     let variable = env::var_os("HOME")
         .and_then(|h| fs::canonicalize(h).ok())
@@ -246,41 +333,20 @@ fn seatbelt(exe: &Path, engine: &Path, axe: &Path, args: &[&str]) -> Result<std:
     let result = (|| {
         private(&work.join("h"))?;
         private(&work.join("t"))?;
-        let (exe, engine) = (canonical(exe)?, canonical(engine)?);
+        let exe = canonical(exe)?;
+        // Run a private copy (an APFS clone): the driver daemon detaches, and
+        // only its own path lets clear() find it.
+        let driver = work.join("agent-browser");
+        fs::copy(engine, &driver).map_err(|_| "Não foi possível preparar o motor")?;
         let axe = canonical(axe).ok();
-        let readable = [Some(&exe), Some(&engine), axe.as_ref()]
-            .into_iter()
-            .flatten()
-            .map(|p| quote(p).map(|q| format!("(literal {q})")))
-            .collect::<Result<Vec<_>>>()?
-            .join(" ");
-        let metadata = [
-            "",
-            "/Library",
-            "/Library/Application Support",
-            "/Library/Caches",
-        ]
-        .iter()
-        .map(|s| {
-            quote(&PathBuf::from(format!("{}{s}", home.display())))
-                .map(|q| format!("(literal {q})"))
-        })
-        .collect::<Result<Vec<_>>>()?
-        .join(" ");
-        let w = quote(&work)?;
-        let profile = format!(
-            "(version 1)\n(allow default)\n\
-             (deny network-outbound)\n\
-             (allow network-outbound (remote ip \"localhost:*\"))\n\
-             (allow network-outbound (remote unix-socket (subpath {w})))\n\
-             (deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\") (global-name \"com.apple.pasteboard.1\"))\n\
-             (deny file-read* file-write* (subpath \"/Users\") (subpath \"/Volumes\") (subpath {home}) (subpath {variable}))\n\
-             (allow file-read-metadata {metadata})\n\
-             (allow file-read* {readable})\n\
-             (allow file-read* file-write* (subpath {w}))\n",
-            home = quote(&home)?,
-            variable = quote(&variable)?,
-        );
+        let mut readable = vec![exe.as_path()];
+        readable.extend(axe.as_deref());
+        let profile = profile(&Grants {
+            home: &home,
+            variable: &variable,
+            work: &work,
+            readable,
+        })?;
         let mut child = Command::new("/usr/bin/sandbox-exec");
         child
             .arg("-p")
@@ -292,7 +358,7 @@ fn seatbelt(exe: &Path, engine: &Path, axe: &Path, args: &[&str]) -> Result<std:
             .env("HOME", work.join("h"))
             .env("TMPDIR", format!("{}/", work.join("t").display()))
             .env("JAPU_SANDBOX", "seatbelt")
-            .env("JAPU_ENGINE", &engine)
+            .env("JAPU_ENGINE", &driver)
             .env("JAPU_AXE", axe.unwrap_or_default())
             .current_dir(&work)
             .process_group(0)
@@ -304,13 +370,7 @@ fn seatbelt(exe: &Path, engine: &Path, axe: &Path, args: &[&str]) -> Result<std:
             .map_err(|_| "Seatbelt indisponível; execução cancelada")?;
         finish(child, Duration::from_secs(600))
     })();
-    // Browsers may detach from the group; their command lines carry the
-    // private tree, so stop them before deleting it.
-    let _ = Command::new("/usr/bin/pkill")
-        .args(["-9", "-f"])
-        .arg(&work)
-        .status();
-    if fs::remove_dir_all(&work).is_err() {
+    if !clear(&work) {
         eprintln!("japu: falha na limpeza do diretório temporário");
     }
     result
@@ -525,6 +585,10 @@ impl Browser {
         Ok(browser)
     }
 
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
     pub fn call(&self, args: &[&str]) -> Result<Value> {
         self.command(args, None)
     }
@@ -535,6 +599,7 @@ impl Browser {
 
     fn command(&self, args: &[&str], script: Option<&str>) -> Result<Value> {
         use std::io::Write;
+        yield_if_orphaned();
         let mut command = Command::new(engine_path());
         command
             .env_clear()
@@ -542,6 +607,8 @@ impl Browser {
             .env("HOME", &self.home);
         if cfg!(target_os = "macos") {
             command.env("TMPDIR", env::temp_dir());
+            // Chromium ignores TMPDIR and would use the account's shared folder.
+            command.env("MAC_CHROMIUM_TMPDIR", env::temp_dir());
             for process in ["CONTENT", "GMP", "RDD", "SOCKET_PROCESS", "GPU", "UTILITY"] {
                 command.env(format!("MOZ_DISABLE_{process}_SANDBOX"), "1");
             }
@@ -607,5 +674,151 @@ impl Drop for Browser {
         if fs::remove_dir_all(&self.home).is_err() {
             eprintln!("japu: falha na limpeza do diretório temporário");
         }
+    }
+}
+
+// Each probe also runs outside the profile: a denial only counts when the same
+// command works without it.
+#[cfg(all(test, target_os = "macos"))]
+mod seatbelt_tests {
+    use super::*;
+
+    struct Probe {
+        work: PathBuf,
+        outside: PathBuf,
+        profile: String,
+    }
+
+    impl Probe {
+        fn new(name: &str) -> Self {
+            let base = fs::canonicalize(env::temp_dir()).unwrap();
+            let work = base.join(format!("japu-test-{name}-{}", std::process::id()));
+            let outside = base.join(format!("japu-outside-{name}-{}", std::process::id()));
+            fs::create_dir(&work).unwrap();
+            fs::create_dir(&outside).unwrap();
+            let home = fs::canonicalize(account_home().unwrap()).unwrap();
+            let profile = profile(&Grants {
+                home: &home,
+                variable: &home,
+                work: &work,
+                readable: vec![],
+            })
+            .unwrap();
+            Self {
+                work,
+                outside,
+                profile,
+            }
+        }
+
+        fn run(&self, sandboxed: bool, script: &str) -> bool {
+            let mut command = if sandboxed {
+                let mut command = Command::new("/usr/bin/sandbox-exec");
+                command.arg("-p").arg(&self.profile).arg("/bin/sh");
+                command
+            } else {
+                Command::new("/bin/sh")
+            };
+            command
+                .args(["-c", script])
+                .env("WORK", &self.work)
+                .env("OUTSIDE", &self.outside)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+        }
+
+        fn denied(&self, script: &str) {
+            assert!(self.run(false, script), "control failed: {script}");
+            assert!(!self.run(true, script), "not denied: {script}");
+        }
+    }
+
+    impl Drop for Probe {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.work);
+            let _ = fs::remove_dir_all(&self.outside);
+        }
+    }
+
+    #[test]
+    fn files_outside_the_session_are_denied() {
+        let probe = Probe::new("files");
+        fs::write(probe.outside.join("secret"), "x").unwrap();
+        assert!(probe.run(
+            true,
+            "echo ok > \"$WORK/a\" && cat \"$WORK/a\" && : > /dev/null"
+        ));
+        probe.denied("ls ~/");
+        probe.denied("ls ~/Library");
+        probe.denied("ls /Users/Shared");
+        probe.denied("cat \"$OUTSIDE/secret\"");
+        probe.denied("echo x > \"$OUTSIDE/new\"");
+        probe.denied("f=/private/tmp/japu-probe-$$; echo x > $f && rm $f");
+    }
+
+    // Ask the kernel for its verdict: a failed Keychain query alone cannot
+    // tell "denied" from "item not found", and probing apps would open them.
+    #[test]
+    fn services_and_apps_are_denied_by_the_kernel() {
+        use std::ffi::{CString, c_char};
+        unsafe extern "C" {
+            fn sandbox_check(pid: i32, operation: *const c_char, kind: i32, ...) -> i32;
+        }
+        const GLOBAL_NAME: i32 = 2;
+        let probe = Probe::new("services");
+        probe.denied("pbpaste");
+        let mut child = Command::new("/usr/bin/sandbox-exec")
+            .arg("-p")
+            .arg(&probe.profile)
+            .args(["/bin/sleep", "20"])
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_secs(1));
+        let verdict = |pid: u32, operation: &str, name: Option<&str>| {
+            let operation = CString::new(operation).unwrap();
+            let pid = pid as i32;
+            match name.map(|n| CString::new(n).unwrap()) {
+                Some(name) => unsafe {
+                    sandbox_check(pid, operation.as_ptr(), GLOBAL_NAME, name.as_ptr())
+                },
+                None => unsafe { sandbox_check(pid, operation.as_ptr(), 0) },
+            }
+        };
+        let mut results = vec![];
+        for (operation, name, expected) in [
+            ("mach-lookup", Some("com.apple.SecurityServer"), 1),
+            ("mach-lookup", Some("com.apple.securityd"), 1),
+            ("mach-lookup", Some("com.apple.securityd.xpc"), 1),
+            ("mach-lookup", Some("com.apple.pasteboard.1"), 1),
+            ("mach-lookup", Some("com.apple.system.logger"), 0),
+            ("lsopen", None, 1),
+            ("appleevent-send", None, 1),
+            ("job-creation", None, 1),
+        ] {
+            let outside = verdict(std::process::id(), operation, name);
+            let inside = verdict(child.id(), operation, name);
+            results.push((operation, name, expected, outside, inside));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        for (operation, name, expected, outside, inside) in results {
+            assert_eq!((outside, inside), (0, expected), "{operation} {name:?}");
+        }
+    }
+
+    #[test]
+    fn network_beyond_loopback_is_denied() {
+        let probe = Probe::new("network");
+        let local = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = local.local_addr().unwrap().port();
+        assert!(probe.run(true, &format!("nc -z -w 3 127.0.0.1 {port}")));
+        // Seatbelt treats every address of this Mac as localhost, so only a
+        // different host proves the denial. Needs internet for the control.
+        probe.denied("nc -z -w 5 1.1.1.1 443");
+        probe.denied("nc -z -w 5 one.one.one.one 443");
     }
 }

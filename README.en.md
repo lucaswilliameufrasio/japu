@@ -58,7 +58,7 @@ To install the published binary and its runtime without compiling or changing
 system packages:
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.0/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
@@ -219,6 +219,7 @@ python3 tests/firefox.py chromium
 python3 tests/options.py
 python3 tests/install.py
 cargo build --release --locked && python3 tests/mcp.py
+python3 tests/isolation.py
 ```
 
 The integration test starts a local HTTP server on a random port and requires

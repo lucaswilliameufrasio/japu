@@ -241,7 +241,9 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let input = args.iter().map(String::as_str).collect::<Vec<_>>();
     let result = if inside() {
-        run(&input)
+        let result = run(&input);
+        browser::yield_if_orphaned();
+        result
     } else if input == ["mcp"] {
         mcp::serve()
     } else {

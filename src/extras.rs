@@ -75,9 +75,11 @@ pub fn check(browser: &Browser, options: &[&str]) -> Result<bool> {
 
 // The parent owns the destination. No host output directory is mounted.
 pub fn screenshot(browser: &Browser) -> Result<()> {
-    let path = "/tmp/japu.png";
+    // Session-private: on macOS /tmp is shared with every account.
+    let file = browser.home().join("shot.png");
+    let path = file.to_str().ok_or("Caminho não UTF-8")?;
     browser.call(&["screenshot", path])?;
-    let png = std::fs::read(path).map_err(|_| "Captura indisponível")?;
+    let png = std::fs::read(&file).map_err(|_| "Captura indisponível")?;
     if !png.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err("PNG inválido");
     }
