@@ -63,7 +63,7 @@ with HTTPServer(("127.0.0.1", 0), Fixture) as server:
         check("verify", "/gradient", 0, "contraste indeterminado:")
         # Synthetic environments only: no MCP executable on the test PATH.
         if browser == "firefox":
-            for marker in ["OPENCODE", "CLAUDECODE", "CODEX_THREAD_ID", "GROK_SESSION_ID"]:
+            for marker in ["OPENCODE", "CLAUDECODE", "GROK_SESSION_ID"]:
                 check("verify", "/", 0, "PASS", markers={"PATH": "/nonexistent", marker: "fixture"})
         check("run", "/", 0, "3 expect", "PASS",
               steps='[["fill","input","Ana"],["click","button"],["expect","output","Ana"]]')

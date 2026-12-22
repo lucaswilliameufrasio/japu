@@ -10,7 +10,7 @@ Bubblewrap. Para uma visão rápida dos comandos, veja também o
 
 - Linux GNU (glibc) em `x86_64` (`x64`) ou `aarch64` (`arm64`), com
   Bubblewrap.
-- macOS em `arm64` ou `x86_64`, com Seatbelt via `sandbox-exec` e navegadores
+- macOS em Apple Silicon (`arm64`), com Seatbelt via `sandbox-exec` e navegadores
   em `/Applications`.
 - Em Linux ARM64, o binário 0.3.1 foi testado com Firefox e Brave em um runner
   Ubuntu 24.04 do GitHub. Para repetir, acione manualmente o workflow
@@ -20,7 +20,7 @@ Bubblewrap. Para uma visão rápida dos comandos, veja também o
   mostrar `1` e o `doctor` falhar, peça ao administrador um perfil AppArmor que
   permita `userns` para `/usr/bin/bwrap`. O workflow desliga a restrição só
   porque o runner é descartável; evite isso na sua máquina.
-- musl/Alpine e outras arquiteturas são recusados pelo instalador.
+- Mac Intel, musl/Alpine e outras arquiteturas são recusados pelo instalador.
 - Requisitos do instalador: `bash`, `curl`, `tar`, `realpath`, `readlink`,
   `mktemp` e utilitários básicos (`cp`, `mv`, `ln`, `grep`, `head`). No Linux,
   use `sha256sum`; no macOS, `shasum`, com o bash 3.2 do sistema. `npm` não é
@@ -39,14 +39,13 @@ $PREFIX/bin/japu
 $PREFIX/runtime/node_modules/@agent-browser/cli-linux-x64-gnu/bin/agent-browser
 $PREFIX/runtime/node_modules/@agent-browser/cli-linux-arm64-gnu/bin/agent-browser
 $PREFIX/runtime/node_modules/@agent-browser/cli-darwin-arm64/bin/agent-browser
-$PREFIX/runtime/node_modules/@agent-browser/cli-darwin-x64/bin/agent-browser
 $PREFIX/runtime/node_modules/axe-core/axe.min.js
 ~/.local/bin/japu -> $PREFIX/bin/japu
 ```
 
 Apenas o pacote da arquitetura atual é instalado no caminho
 `@agent-browser/cli-linux-{x64,arm64}-gnu` no Linux ou
-`@agent-browser/cli-darwin-{arm64,x64}` no macOS. O runtime fica ao lado de
+`@agent-browser/cli-darwin-arm64` no macOS. O runtime fica ao lado de
 `bin/` porque a CLI procura `runtime/` a partir do diretório executável
 (`<prefixo>/bin/japu` → `<prefixo>/runtime`). Por isso `~/.local/bin/japu` é um
 link simbólico para `$PREFIX/bin/japu`; não copie o binário diretamente para
@@ -68,7 +67,6 @@ membros esperados e confere também o SHA-256 do arquivo extraído. A versão do
 | `@agent-browser/cli-linux-x64-gnu` | `0.45.1` | `https://registry.npmjs.org/@agent-browser/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.45.1.tgz` | `1ef2edd9df1c5522ccc9b2d68ce3469e17815205025ca41929aee6291a74f7a6` |
 | `@agent-browser/cli-linux-arm64-gnu` | `0.45.1` | `https://registry.npmjs.org/@agent-browser/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.45.1.tgz` | `1d3443581d2c1e6d8e25841235c8c32c22e4a6beb14be83df0400f4148e100a0` |
 | `@agent-browser/cli-darwin-arm64` | `0.45.1` | `https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz` | `3b7c1c18aaef89fb0f4c0753a175357e7eec76a0b825db81ba573392095a931d` |
-| `@agent-browser/cli-darwin-x64` | `0.45.1` | `https://registry.npmjs.org/@agent-browser/cli-darwin-x64/-/cli-darwin-x64-0.45.1.tgz` | `31d7a4e26ff66ca5a88ae8ae524cc96d707f32cfc9cbf8a990523f5666cb2cae` |
 | `axe-core` | `4.14.1` | `https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz` | `e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745` |
 
 Hashes dos arquivos extraídos:
@@ -79,8 +77,6 @@ Hashes dos arquivos extraídos:
   `dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3`
 - `agent-browser` macOS arm64:
   `2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7`
-- `agent-browser` macOS x64:
-  `8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b`
 - `axe.min.js` (`axe-core` `4.14.1`):
   `29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c`
 
@@ -96,8 +92,7 @@ O instalador padrão instala o binário release da CLI, o runtime e o link em
 ### A partir de um binário release local
 
 Use o arquivo da arquitetura da máquina (`japu-linux-x86_64` em Linux x64,
-`japu-linux-aarch64` em Linux arm64, `japu-macos-aarch64` em macOS arm64 ou
-`japu-macos-x86_64` em macOS x64):
+`japu-linux-aarch64` em Linux arm64 ou `japu-macos-aarch64` em macOS):
 
 ```sh
 scripts/install.sh --binary ./japu-linux-x86_64 \
@@ -113,24 +108,23 @@ copiado para `$PREFIX/bin/japu` com permissão `0755` e o link
 
 Na raiz de um clone, o comando abaixo baixa `japu-linux-<arquitetura>` ou
 `japu-macos-<arquitetura>`, o runtime da plataforma e o `axe-core` da release
-`v0.3.1`:
+`v0.3.2`:
 
 ```sh
-scripts/install.sh --release v0.3.1
+scripts/install.sh --release v0.3.2
 ```
 
 Sem `--binary-sha256`, o instalador tenta baixar
-`https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/japu-linux-<arch>.sha256`
+`https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.2/japu-linux-<arch>.sha256`
 ou `japu-macos-<arch>.sha256` e usa o hash da primeira coluna. Se esse asset
 não existir, a instalação falha sem gravar o binário. Os nomes dos assets são
-`japu-linux-x86_64`, `japu-linux-aarch64`, `japu-macos-aarch64` e
-`japu-macos-x86_64`. Sem fonte explícita, o modo completo usa `v0.3.1`.
+`japu-linux-x86_64`, `japu-linux-aarch64` e `japu-macos-aarch64`. Sem fonte explícita, o modo completo usa `v0.3.2`.
 
 O jeito mais curto, sem clonar o repositório, é baixar o próprio instalador
 da release e executá-lo depois de ler o arquivo:
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.2/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
@@ -143,7 +137,7 @@ scripts/install.sh --source .
 O instalador executa `cargo install --locked --path "$SOURCE_DIR"` em um root
 temporário, instala a CLI em `$PREFIX/bin/japu`, instala o runtime e cria o
 link em `~/.local/bin/japu`. Requer `cargo` no `PATH`. No macOS, o instalador
-usa o runtime `@agent-browser/cli-darwin-${arch}` (`arm64` ou `x64`); veja
+usa o runtime `@agent-browser/cli-darwin-arm64`; veja
 [macos.md](macos.md).
 
 ## Instalação somente do runtime
@@ -204,7 +198,7 @@ cria o symlink global `bin/japu`; isso fica a cargo da fórmula/gerenciador.
 
 `Formula/japu.rb` é para Linux e:
 
-- usa o arquivo da tag `v0.3.1` como fonte;
+- usa o arquivo da tag `v0.3.2` como fonte;
 - declara `depends_on :linux` e `depends_on "rust" => :build`;
 - compila com `cargo install --locked --path . --root libexec`;
 - instala o runtime em `libexec/runtime/node_modules/...` com recursos e
@@ -212,7 +206,7 @@ cria o symlink global `bin/japu`; isso fica a cargo da fórmula/gerenciador.
   instalador);
 - instala o binário em `libexec/bin/japu` e cria o symlink em `bin/japu`.
 
-A fórmula está na branch `main` e usa o arquivo-fonte da tag `v0.3.1` com o
+A fórmula está na branch `main` e usa o arquivo-fonte da tag `v0.3.2` com o
 SHA-256 conferido. Instale por uma tap do próprio repositório:
 
 ```sh
@@ -224,7 +218,7 @@ Para testar a fórmula localmente durante o desenvolvimento, use
 `brew install --build-from-source ./Formula/japu.rb`. A fórmula precisa de
 rede para baixar o Rust, o `agent-browser` e o `axe-core`; o navegador e o
 Bubblewrap continuam sendo responsabilidade do sistema. O binário release
-também pode ser instalado sem compilar com `scripts/install.sh --release v0.3.1`.
+também pode ser instalado sem compilar com `scripts/install.sh --release v0.3.2`.
 
 ## Opções de `scripts/install.sh`
 
@@ -238,7 +232,7 @@ também pode ser instalado sem compilar com `scripts/install.sh --release v0.3.1
 | `--homebrew [PREFIX]` | `--runtime-only` em `PREFIX/libexec` (ou `$HOMEBREW_PREFIX/libexec`). |
 | `--binary ARQ` | Instala a CLI a partir de um arquivo local. |
 | `--binary-sha256 HEX` | Confere o SHA-256 do binário da CLI. |
-| `--release VERSÃO` | Baixa o binário release da versão/tag (padrão `v0.3.1`). |
+| `--release VERSÃO` | Baixa o binário release da versão/tag (padrão `v0.3.2`). |
 | `--source DIR` | Instala a CLI com `cargo install --locked --path DIR`. |
 | `-h`, `--help` | Mostra a ajuda. |
 
@@ -267,13 +261,8 @@ temporário + `mv -f` e nunca usa `ln -sf` para sobrescrever links.
 - O instalador não usa `npm`; a lista de arquivos extraídos é fechada
   (`bin/agent-browser` e `axe.min.js`), sem instalar os demais arquivos dos
   pacotes npm.
-- O binário ARM64 e seu runtime podem ser instalados em Linux ARM64. Nesta
-  máquina de desenvolvimento x86-64, foram verificados sob QEMU apenas
-  `--version`, `--help` e o runtime ARM64; o navegador ARM64 precisa ser
-  exercitado em hardware real.
 - No macOS, o isolamento usa Seatbelt e o Safari continua bloqueado; veja
-  [macos.md](macos.md). O sandbox padrão do Codex usado nos testes bloqueia
-  TCP local; veja [codex-sandbox.md](codex-sandbox.md).
+  [macos.md](macos.md).
 
 ## Teste isolado recomendado
 

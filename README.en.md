@@ -58,12 +58,12 @@ To install the published binary and its runtime without compiling or changing
 system packages:
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.2/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
 The installer selects `japu-linux-x86_64`, `japu-linux-aarch64`,
-`japu-macos-aarch64`, or `japu-macos-x86_64`, verifies the published SHA-256
+or `japu-macos-aarch64`, verifies the published SHA-256
 checksums, installs into `~/.local/share/japu`, copies the platform runtime
 next to it, and links `~/.local/bin/japu`. Read the
 [installation, Cargo, and Homebrew guide](docs/install.md) before running it and
@@ -79,8 +79,7 @@ export PATH="$PWD/target/release:$PATH"
 japu doctor
 ```
 
-On macOS, use `@agent-browser/cli-darwin-${arch}` (`arch` is `arm64` or
-`x64`) instead of `cli-linux-${arch}-gnu`. With Firefox installed, look for
+On macOS, use `@agent-browser/cli-darwin-arm64` instead of `cli-linux-${arch}-gnu`. With Firefox installed, look for
 `OK: Bubblewrap, TCP local, /usr/bin/firefox e agent-browser 0.45.1` on Linux
 or `OK: Seatbelt, TCP local, /Applications/Firefox.app/Contents/MacOS/firefox e agent-browser 0.45.1` on macOS. For another browser, use `japu --browser brave doctor`,
 `japu --browser chromium doctor`, or `japu --browser chrome doctor`, keeping the
@@ -108,9 +107,7 @@ On macOS, the paths are under `/Applications` (see [macOS](docs/macos.md)):
 
 `doctor` reports the selected executable and tests opening a TCP connection on
 loopback. If the harness sandbox denies sockets, the check exits with code 2.
-Run it in an environment that permits local testing. The default Codex sandbox
-tested here blocked even creating a local TCP socket; see
-[the Codex sandbox note](docs/codex-sandbox.md). For macOS and the Safari block,
+Run it in an environment that permits local testing. For macOS and the Safari block,
 see [docs/macos.md](docs/macos.md).
 
 ## Commands

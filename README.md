@@ -54,7 +54,7 @@ identificar uma falha na página pelo que o Japu escreve no terminal.
 
 Em Linux GNU x86-64 ou ARM64, use um dos navegadores abaixo, Bubblewrap em
 `/usr/bin` e permissionamento para namespaces de usuário e de processos. Em
-macOS arm64 ou x86-64, o isolamento usa o Seatbelt (`sandbox-exec`) e os
+macOS com Apple Silicon, o isolamento usa o Seatbelt (`sandbox-exec`) e os
 navegadores ficam em `/Applications`. O Japu funciona sem servidor MCP, perfil
 ou marcador de harness.
 
@@ -62,12 +62,12 @@ Para instalar o binário publicado e o runtime (sem compilar nem instalar
 pacotes do sistema):
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.2/install.sh -o japu-install.sh
 bash japu-install.sh
 ```
 
-O instalador escolhe `japu-linux-x86_64`, `japu-linux-aarch64`,
-`japu-macos-aarch64` ou `japu-macos-x86_64`, confere os SHA-256 publicados,
+O instalador escolhe `japu-linux-x86_64`, `japu-linux-aarch64` ou
+`japu-macos-aarch64`, confere os SHA-256 publicados,
 instala em `~/.local/share/japu`, copia o runtime da plataforma para o mesmo
 prefixo e cria o link `~/.local/bin/japu`. Confira [instalação,
 Cargo e Homebrew](docs/install.md) antes de executar e para os requisitos e
@@ -83,8 +83,7 @@ export PATH="$PWD/target/release:$PATH"
 japu doctor
 ```
 
-No macOS, use `@agent-browser/cli-darwin-${arch}` (`arch` é `arm64` ou
-`x64`) no lugar de `cli-linux-${arch}-gnu`. Com Firefox instalado, procure
+No macOS, use `@agent-browser/cli-darwin-arm64` no lugar de `cli-linux-${arch}-gnu`. Com Firefox instalado, procure
 `OK: Bubblewrap, TCP local, /usr/bin/firefox e agent-browser 0.45.1` no Linux
 ou `OK: Seatbelt, TCP local, /Applications/Firefox.app/Contents/MacOS/firefox e
 agent-browser 0.45.1` no macOS. Para outro navegador, use
@@ -113,7 +112,6 @@ No macOS, os caminhos ficam em `/Applications` (veja [macOS](docs/macos.md)):
 `doctor` informa o executável selecionado e testa a abertura de uma conexão
 TCP em loopback. Se o sandbox do harness negar sockets, a verificação termina
 com código 2. Execute em ambiente com permissão para testes locais.
-O sandbox padrão do Codex testado bloqueou até a criação do socket TCP.
 Nesse caso registre a limitação, sem mudar permissões. Para macOS e o
 bloqueio do Safari, consulte [docs/macos.md](docs/macos.md).
 

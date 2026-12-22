@@ -51,14 +51,6 @@ Claude Code:
 claude mcp add japu -- japu mcp
 ```
 
-Codex (`~/.codex/config.toml`):
-
-```toml
-[mcp_servers.japu]
-command = "japu"
-args = ["mcp"]
-```
-
 Para conferir sem harness:
 
 ```sh

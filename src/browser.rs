@@ -108,8 +108,9 @@ fn package() -> Result<&'static str> {
         ("linux", "x86_64") if cfg!(target_env = "gnu") => "cli-linux-x64-gnu",
         ("linux", "aarch64") if cfg!(target_env = "gnu") => "cli-linux-arm64-gnu",
         ("macos", "aarch64") => "cli-darwin-arm64",
-        ("macos", "x86_64") => "cli-darwin-x64",
-        _ => return Err("Requer Linux GNU (x86-64/ARM64) com Bubblewrap ou macOS"),
+        _ => {
+            return Err("Requer Linux GNU (x86-64/ARM64) com Bubblewrap ou macOS em Apple Silicon");
+        }
     })
 }
 

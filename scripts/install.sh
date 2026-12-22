@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Instalador do Japu para Linux GNU (x86_64 e aarch64) e macOS (arm64 e x86_64).
+# Instalador do Japu para Linux GNU (x86_64 e aarch64) e macOS (Apple Silicon).
 # Compatível com o bash 3.2 do macOS.
 set -euo pipefail
 umask 022
 
 AGENT_BROWSER_VERSION="0.45.1"
 AXE_CORE_VERSION="4.14.1"
-DEFAULT_RELEASE_VERSION="v0.3.1"
+DEFAULT_RELEASE_VERSION="v0.3.2"
 RELEASE_BASE_URL="https://github.com/lucaswilliameufrasio/japu/releases/download"
 
 # Packages published on registry.npmjs.org. The archives and the extracted files
@@ -16,9 +16,7 @@ AGENT_ARM64_TGZ_SHA256="1d3443581d2c1e6d8e25841235c8c32c22e4a6beb14be83df0400f41
 AGENT_X64_BIN_SHA256="02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603"
 AGENT_ARM64_BIN_SHA256="dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"
 AGENT_DARWIN_ARM64_TGZ_SHA256="3b7c1c18aaef89fb0f4c0753a175357e7eec76a0b825db81ba573392095a931d"
-AGENT_DARWIN_X64_TGZ_SHA256="31d7a4e26ff66ca5a88ae8ae524cc96d707f32cfc9cbf8a990523f5666cb2cae"
 AGENT_DARWIN_ARM64_BIN_SHA256="2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
-AGENT_DARWIN_X64_BIN_SHA256="8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
 AXE_TGZ_SHA256="e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745"
 AXE_MIN_SHA256="29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
 
@@ -28,7 +26,7 @@ Uso: scripts/install.sh [OPÇÕES]
 
 Instala o runtime do Japu (agent-browser 0.45.1 e axe-core 4.14.1) e,
 quando aplicável, a CLI japu em Linux GNU (x86_64, aarch64) ou macOS
-(arm64, x86_64).
+(Apple Silicon).
 
 Layout padrão:
   CLI:     $HOME/.local/share/japu/bin/japu
@@ -46,8 +44,8 @@ Opções:
                             (PREFIX padrão: $HOMEBREW_PREFIX).
   --binary ARQ              Instala a CLI a partir de um binário release local.
   --binary-sha256 HEX       Verifica o SHA-256 do binário da CLI.
-  --release VERSÃO          Baixa japu-{linux,macos}-{x86_64,aarch64} da release
-                            (padrão: v0.3.1). Exige --binary-sha256 ou
+  --release VERSÃO          Baixa japu-{linux-x86_64,linux-aarch64,macos-aarch64} da release
+                            (padrão: v0.3.2). Exige --binary-sha256 ou
                             o asset <url>.sha256 publicado junto ao binário.
   --source DIR              Instala a CLI com cargo install --locked --path DIR.
   -h, --help                Mostra esta ajuda.
@@ -415,15 +413,8 @@ case "$OS_NAME/$(uname -m)" in
         AGENT_TGZ_SHA256="$AGENT_DARWIN_ARM64_TGZ_SHA256"
         AGENT_BIN_SHA256="$AGENT_DARWIN_ARM64_BIN_SHA256"
         ;;
-    Darwin/x86_64)
-        ARCH="x64"
-        RELEASE_ARCH="x86_64"
-        AGENT_PKG_NAME="cli-darwin-x64"
-        AGENT_TGZ_SHA256="$AGENT_DARWIN_X64_TGZ_SHA256"
-        AGENT_BIN_SHA256="$AGENT_DARWIN_X64_BIN_SHA256"
-        ;;
     *)
-        die "plataforma não suportada: $OS_NAME $(uname -m) (use Linux GNU ou macOS)"
+        die "plataforma não suportada: $OS_NAME $(uname -m) (use Linux GNU ou macOS em Apple Silicon)"
         ;;
 esac
 

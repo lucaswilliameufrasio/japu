@@ -5,19 +5,19 @@ o isolamento obrigatório usa o Seatbelt do sistema (`sandbox-exec`) em vez do
 Bubblewrap. O Safari continua bloqueado (veja [Safari](#safari)).
 
 Validado em um Mac mini Apple Silicon com macOS 27.2.1, Firefox 162, Chrome 158,
-Brave 159 e agent-browser 0.45.1 (`cli-darwin-arm64`). O binário x86_64 é
-compilado no mesmo Mac, mas não foi executado em hardware Intel.
+Brave 159 e agent-browser 0.45.1 (`cli-darwin-arm64`). Macs Intel não
+são suportados.
 
 ## Instalação
 
 ```sh
-curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.1/install.sh -o japu-install.sh
+curl -fsSL https://github.com/lucaswilliameufrasio/japu/releases/download/v0.3.2/install.sh -o japu-install.sh
 bash japu-install.sh
 japu doctor
 ```
 
 O instalador funciona com o bash 3.2 do macOS. Ele baixa `japu-macos-aarch64`
-ou `japu-macos-x86_64` e o runtime `@agent-browser/cli-darwin-*`, com hashes
+e o runtime `@agent-browser/cli-darwin-arm64`, com hashes
 fixos, para `~/.local/share/japu`, e cria `~/.local/bin/japu`. Para compilar a
 partir do código-fonte, use `bash scripts/install.sh --source .` com o Rust
 instalado. A fórmula Homebrew continua só para Linux.
