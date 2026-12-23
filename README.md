@@ -19,8 +19,22 @@ servidor local em execução, rode:
 japu verify http://localhost:3000
 ```
 
-O Japu mede a página em três tamanhos, indica onde o conteúdo ultrapassa a
-tela e devolve `FAIL` se encontrar o problema. Para conferir também se o
+Esta é a saída real do Japu 0.3.2 no formulário de exemplo deste repositório,
+que tem esse defeito:
+
+```text
+1440x900 OK
+768x1024 OK
+390x844 overflow=110px cobertos=0 cortados=2 vazia=false sem-nome=0 contraste=0
+  overflow html>:nth-child(2)>:nth-child(1)>:nth-child(2)
+  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)>:nth-child(2)
+  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)>:nth-child(3)
+HTTP=200 requisições=1 falhas=0 console=0 JS=0
+FAIL
+```
+
+O Japu mede a página em três tamanhos. Aqui, faltaram 110 px na tela de
+celular, e os seletores mostram o formulário, o campo e o botão afetados. Para conferir também se o
 formulário funciona, use `run` para preencher, clicar e verificar a mensagem
 de confirmação.
 

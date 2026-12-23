@@ -14,8 +14,22 @@ running, run:
 japu verify http://localhost:3000
 ```
 
-Japu measures the page at three sizes, points out where content overflows the
-screen, and returns `FAIL` if it finds the problem. To also check whether the
+This is the real output of Japu 0.3.2 on this repository's example form, which
+has that defect (`cortado` means clipped, `requisições` means requests):
+
+```text
+1440x900 OK
+768x1024 OK
+390x844 overflow=110px cobertos=0 cortados=2 vazia=false sem-nome=0 contraste=0
+  overflow html>:nth-child(2)>:nth-child(1)>:nth-child(2)
+  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)>:nth-child(2)
+  cortado html>:nth-child(2)>:nth-child(1)>:nth-child(2)>:nth-child(3)
+HTTP=200 requisições=1 falhas=0 console=0 JS=0
+FAIL
+```
+
+Japu measures the page at three sizes. Here the phone screen was 110 px short,
+and the selectors point to the form, the field and the button. To also check whether the
 form works, use `run` to fill fields, click, and verify the confirmation
 message.
 
